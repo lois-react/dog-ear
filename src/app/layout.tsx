@@ -21,10 +21,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#EFE9DF" },
-    { media: "(prefers-color-scheme: dark)", color: "#0F0F0F" },
-  ],
+  // theme-color (status bar colour) is set by themeBootScript, see lib/theme.ts
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

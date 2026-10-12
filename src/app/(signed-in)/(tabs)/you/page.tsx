@@ -99,7 +99,7 @@ export default function YouPage() {
                 role="radio"
                 aria-checked={on}
                 onClick={() => setTheme(t.value)}
-                className={`flex-1 rounded-full px-1.5 py-[9px] text-[13px] font-medium ${on ? "bg-card text-ink shadow-seg" : "text-muted"}`}
+                className={`flex-auto rounded-full px-2 py-[9px] text-[13px] font-medium whitespace-nowrap ${on ? "bg-card text-ink shadow-seg" : "text-muted"}`}
               >
                 {t.label}
               </button>

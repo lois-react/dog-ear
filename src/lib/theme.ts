@@ -9,14 +9,31 @@ export const THEMES: { value: Theme; label: string }[] = [
 // The choice is saved to the profile (so it follows you to other devices)
 // and to this device, so the right colours show before anything loads.
 const KEY = "dogear-theme";
-const LIGHT_BAR = "#EFE9DF";
-const DARK_BAR = "#0F0F0F";
 
 /**
- * Runs in <head> before the first paint. Kept tiny and dependency-free;
- * it mirrors applyTheme() below.
+ * Sets the status-bar colour tags. We own these tags ourselves (Next.js isn't
+ * told about them), so nothing else can reset them. "system" adds a light and
+ * a dark tag and lets the phone pick; a forced choice adds a single tag.
+ * This exact code also runs inline before the first paint (themeBootScript).
  */
-export const themeBootScript = `(function(){try{var t=localStorage.getItem("${KEY}");if(t==="light"||t==="dark"){document.documentElement.dataset.theme=t;var c=t==="dark"?"${DARK_BAR}":"${LIGHT_BAR}";document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.removeAttribute("media");m.content=c})}}catch(e){}})()`;
+function setBarColour(t: string) {
+  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.remove());
+  const add = (color: string, media?: string) => {
+    const m = document.createElement("meta");
+    m.name = "theme-color";
+    m.content = color;
+    if (media) m.media = media;
+    document.head.appendChild(m);
+  };
+  if (t === "light" || t === "dark") add(t === "dark" ? "#0F0F0F" : "#EFE9DF");
+  else {
+    add("#EFE9DF", "(prefers-color-scheme: light)");
+    add("#0F0F0F", "(prefers-color-scheme: dark)");
+  }
+}
+
+/** Runs before the first paint so the page never flashes the wrong colours. */
+export const themeBootScript = `(function(){var t;try{t=localStorage.getItem("${KEY}")}catch(e){}if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;(${setBarColour.toString()})(t)})()`;
 
 export function storedTheme(): Theme {
   try {
@@ -37,17 +54,5 @@ export function applyTheme(theme: Theme) {
     else localStorage.setItem(KEY, theme);
   } catch {}
 
-  // Colour of the phone's status bar area.
-  const metas = document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]');
-  if (theme === "system") {
-    metas.forEach((m, i) => {
-      m.media = i === 0 ? "(prefers-color-scheme: light)" : "(prefers-color-scheme: dark)";
-      m.content = i === 0 ? LIGHT_BAR : DARK_BAR;
-    });
-  } else {
-    metas.forEach((m) => {
-      m.removeAttribute("media");
-      m.content = theme === "dark" ? DARK_BAR : LIGHT_BAR;
-    });
-  }
+  setBarColour(theme);
 }

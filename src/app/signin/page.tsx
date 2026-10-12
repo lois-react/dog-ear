@@ -49,7 +49,7 @@ export default function SignInPage() {
   async function verify(e: React.FormEvent) {
     e.preventDefault();
     if (step.kind !== "code") return;
-    if (!/^\d{6}$/.test(code)) return setError("Enter the 6-digit code from the email.");
+    if (!/^\d{6,8}$/.test(code)) return setError("Enter the code from the email.");
     setBusy(true);
     setError(null);
     const { error } = await supabase.auth.verifyOtp({ email: step.email, token: code, type: "email" });
@@ -125,7 +125,7 @@ export default function SignInPage() {
           <h1 className="mt-6 text-[28px] leading-[1.1] tracking-[-0.025em]">Check your email</h1>
           <p className="mt-1.5 text-[13px] text-muted">
             We sent a sign-in link to <b className="font-semibold text-ink">{step.email}</b>. Tap it on this phone, or type the
-            6-digit code from the email here.
+            code from the email here.
           </p>
 
           <form onSubmit={verify} noValidate>
@@ -138,10 +138,10 @@ export default function SignInPage() {
               type="text"
               inputMode="numeric"
               autoComplete="one-time-code"
-              maxLength={6}
-              placeholder="000000"
+              maxLength={8}
+              placeholder="Code"
               value={code}
-              onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+              onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 8))}
             />
             <FormError message={error} />
             <button type="submit" className="btn mt-4" disabled={busy}>

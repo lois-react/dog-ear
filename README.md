@@ -1,36 +1,82 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Dog-ear
 
-## Getting Started
+A social reading app: track your books, save quotes and notes in the margins, and read with friends without spoilers.
 
-First, run the development server:
+- **Design:** `design/prototype.html` is the source of truth for look, feel and behaviour.
+- **Project brief and rules:** `CLAUDE.md`.
+- **Stack:** Next.js (App Router) + TypeScript + Tailwind CSS, Supabase (sign-in, Postgres, storage), hosted on Vercel.
+
+## One-time setup for the live app
+
+### 1. Supabase database
+
+In the Supabase dashboard, open **SQL Editor**, then **New query**. Paste in every file from `supabase/migrations/`, oldest first, and press **Run** for each one.
+
+This creates the tables, the security rules (Row Level Security) and the storage space for profile photos.
+
+### 2. Supabase sign-in settings
+
+Go to **Authentication**, then:
+
+- **URL Configuration**
+  - **Site URL:** your live address, for example `https://dog-ear.vercel.app`.
+  - **Redirect URLs:** add `https://dog-ear.vercel.app/auth/callback`, using your real address, and `http://localhost:3000/auth/callback`.
+- **Emails → Templates**
+  - **Magic Link:** set the subject to `Your Dog-ear sign-in code`, then paste in the contents of `supabase/templates/magic_link.html`.
+  - **Confirm signup:** set the subject to `Welcome to Dog-ear`, then paste in the contents of `supabase/templates/confirmation.html`.
+
+  These templates put a sign-in code in the email as well as the link. The code matters on iPhone: someone who added Dog-ear to their home screen can type the code into the app, because tapping the link would open Safari instead.
+- **Sign In / Providers → Google:** optional; see "Google sign-in" below.
+
+### 3. Vercel
+
+1. Import the GitHub repo `lois-react/dog-ear`.
+2. Under **Environment Variables**, add these two. Both are listed in `.env.example`.
+   - `NEXT_PUBLIC_SUPABASE_URL`
+   - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+3. Click **Deploy**.
+
+### Google sign-in (optional)
+
+1. In Google Cloud Console, create an **OAuth client ID** of type "Web application".
+2. Set its **Authorised redirect URI** to `https://<your-project>.supabase.co/auth/v1/callback`.
+3. Paste the client ID and secret into Supabase under **Authentication → Providers → Google**.
+
+Until then, the Google button says it isn't switched on yet, and email sign-in works on its own.
+
+## Running it on a computer (for developers)
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env          # then fill in the two values
+npm run dev                   # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+To run a private local copy of Supabase, which needs Docker:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+npx supabase start            # applies supabase/migrations automatically
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Then point `.env` at the URL and publishable key it prints. Emails sent by the local copy show up at http://127.0.0.1:54324.
 
-## Learn More
+Checks to run before pushing:
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+npx tsc --noEmit && npm run lint && npm run build
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Where things live
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+| Path | What it is |
+| --- | --- |
+| `src/app/signin` | Sign in / sign up (email link or code, Google) |
+| `src/app/auth/callback` | Where the email link and Google land |
+| `src/app/(signed-in)/welcome` | First-time step: name and username |
+| `src/app/(signed-in)/(tabs)` | Home, Discover, Shelf and You, with the tab bar |
+| `src/components` | Shared pieces: top bar, tab bar, covers, avatars, sheets, icons |
+| `src/lib/theme.ts` | Light / dark / Match phone |
+| `src/proxy.ts` | Sends signed-out visitors to sign-in |
+| `src/app/globals.css` | Colour tokens copied from the prototype |
+| `supabase/migrations` | Database tables and security rules |
+| `supabase/templates` | Sign-in email designs |
