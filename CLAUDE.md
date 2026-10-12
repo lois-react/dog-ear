@@ -1,13 +1,14 @@
-# Dog-ear
+# Dog-ear (working name)
 
-A social reading app. Owner: Lois.
+A social reading web app. Readers track their books, save quotes and notes in the margins, and read alongside friends **without spoilers**: a friend's note on page 198 stays locked until you reach page 198.
+
+The founder is Lois. She is not a developer, so explain decisions in plain language, keep her informed about anything that costs money, and ask before adding paid services.
 
 ## The design is already decided
 
-`design/prototype.html` is a working, single-file prototype of the whole app. It is the source of truth for look, feel, copy and behaviour. Open it in a browser and match it. When building any screen, read the matching part of the prototype first and reproduce it faithfully. Do not invent a new visual style.
+`design/prototype.html` is a working, single-file prototype of the whole app. **It is the source of truth for look, feel, copy and behaviour.** Open it in a browser and match it. When building any screen, read the matching part of the prototype first and reproduce it faithfully. Do not invent a new visual style.
 
 Key design rules from the prototype:
-
 - Font: Poppins (bold for headings, regular for body). No other fonts.
 - Colours: beige `#EFE9DF` background, cream `#FFFDF9` cards, ink `#111111`, muted `#6E675C`, soft `#E6DED0`, highlight `#E4D7BE`. Full dark mode exists (see the CSS variables in the prototype) plus an Appearance setting: Match phone, Light, Dark.
 - Real book covers everywhere. Never draw or illustrate covers or people. If a book has no cover, use the plain typographic fallback from the prototype.
@@ -17,31 +18,31 @@ Key design rules from the prototype:
 
 ## Tech stack
 
-- Next.js (App Router) + TypeScript + Tailwind CSS. Port the prototype's CSS variables into Tailwind theme tokens.
-- Supabase for sign-in (email magic link and Google), Postgres database, and file storage (voice notes, cover photos). Use Row Level Security on every table.
-- Book data: Open Library search and Covers API first, Google Books API as a fallback when Open Library has no match or no cover. Users can always add a book manually with a photo of the cover (important for Nigerian titles that these catalogues miss).
-- Hosting: Vercel or Cloudflare Pages, free tier to start. Note: Vercel's free tier is for non-commercial use.
-- Make it a PWA so people can add it to their home screen.
+- **Next.js (App Router) + TypeScript + Tailwind CSS.** Port the prototype's CSS variables into Tailwind theme tokens.
+- **Supabase** for sign-in (email magic link and Google), Postgres database, and file storage (voice notes, cover photos). Use Row Level Security on every table.
+- **Book data:** Open Library search and Covers API first, Google Books API as a fallback when Open Library has no match or no cover. Users can always add a book manually with a photo of the cover (important for Nigerian titles that these catalogues miss).
+- **Hosting:** Vercel or Cloudflare Pages, free tier to start. Note: Vercel's free tier is for non-commercial use.
+- **Make it a PWA** so people can add it to their home screen.
 - Keep everything on free tiers until Lois says otherwise.
 
 ## Data model (starting point, refine as needed)
 
-- profiles: id, name, username, avatar, yearly_goal, theme
-- books: id, source (openlibrary / google / manual), source_id, title, author, pages, cover_url, genre
-- user_books: user_id, book_id, status (reading / want / read / dnf), current_page, rating (half stars, 0.5 to 5), finished_at
-- book_tropes: book_id, trope, added_by
-- vibes: user_id, book_id, swoon, spice, laughs, tears (each 0 to 5)
-- notes: id, user_id, book_id, page, kind (quote / thought / voice), quote, text, audio_path, duration, created_at
-- likes, replies (on notes)
-- friendships: user_id, friend_id, status (pending / accepted)
-- sessions: user_id, book_id, minutes, pages, started_at
-- activity: for the bell (replies, likes, friend finished or started a book)
+- `profiles`: id, name, username, avatar, yearly_goal, theme
+- `books`: id, source (openlibrary / google / manual), source_id, title, author, pages, cover_url, genre
+- `user_books`: user_id, book_id, status (reading / want / read / dnf), current_page, rating (half stars, 0.5 to 5), finished_at
+- `book_tropes`: book_id, trope, added_by
+- `vibes`: user_id, book_id, swoon, spice, laughs, tears (each 0 to 5)
+- `notes`: id, user_id, book_id, page, kind (quote / thought / voice), quote, text, audio_path, duration, created_at
+- `likes`, `replies` (on notes)
+- `friendships`: user_id, friend_id, status (pending / accepted)
+- `sessions`: user_id, book_id, minutes, pages, started_at
+- `activity`: for the bell (replies, likes, friend finished or started a book)
 
 ## The spoiler rule (most important feature)
 
-A note by someone else is locked for a viewer when: the viewer's status for that book is not `read` AND the note's page is greater than the viewer's current page.
+A note by someone else is **locked** for a viewer when: the viewer's status for that book is not `read` AND the note's page is greater than the viewer's current page.
 
-Enforce this on the server (a Postgres view or RLS policy / RPC), so locked notes return only the author, page and kind, never the quote, text or audio. The app then shows the blurred card with "Reach p. X to read". Never send locked content to the browser and blur it there.
+Enforce this **on the server** (a Postgres view or RLS policy / RPC), so locked notes return only the author, page and kind, never the quote, text or audio. The app then shows the blurred card with "Reach p. X to read". Never send locked content to the browser and blur it there.
 
 When the user's page moves past a locked note (via the page slider, the Update page sheet, or ending a reading session), show the unlock animation and toast exactly like the prototype.
 
@@ -49,12 +50,12 @@ When the user's page moves past a locked note (via the page slider, the Update p
 
 Build in phases. Finish and test each phase before starting the next, and show Lois what changed at the end of each one. Push to GitHub (`lois-react/dog-ear`) after each phase.
 
-1. Foundation: project setup, theme tokens, fonts, light and dark mode, tab bar, top bar (avatar + greeting left, search and bell right), sign in / sign up, profile.
-2. Books and shelf: search (Open Library + Google Books fallback), manual add with cover photo, book page with immersive cover header, statuses including DNF, Update page sheet with +5/+10/+25/+50, Shelf with genre chips and frosted pockets.
-3. Notes and friends: add quote / thought / voice note, notes list on book page with the "You're on p. X" marker, the spoiler rule, friends (invite by link and username), friends' notes swipe deck on Home, likes, replies, Read together invites.
-4. Habits and stats: reading session timer with rain / fireplace / silence sounds, streak, yearly goal ring, last-7-days stats, 12-week reading calendar, You tab, Appearance setting.
-5. Discovery and taste: half-star ratings, vibe check (swoon, spice, laughs, tears), finish-a-book sheet, tropes, Discover tab with moods, tropes and "Your friends loved".
-6. Sharing and extras: 9:16 quote cards and reading recap images for Instagram stories, activity bell, scan a quote from a photo (start with free on-device OCR via Tesseract.js; only switch to a paid AI API if Lois approves).
+1. **Foundation:** project setup, theme tokens, fonts, light and dark mode, tab bar, top bar (avatar + greeting left, search and bell right), sign in / sign up, profile.
+2. **Books and shelf:** search (Open Library + Google Books fallback), manual add with cover photo, book page with immersive cover header, statuses including DNF, Update page sheet with +5/+10/+25/+50, Shelf with genre chips and frosted pockets.
+3. **Notes and friends:** add quote / thought / voice note, notes list on book page with the "You're on p. X" marker, the spoiler rule, friends (invite by link and username), friends' notes swipe deck on Home, likes, replies, Read together invites.
+4. **Habits and stats:** reading session timer with rain / fireplace / silence sounds, streak, yearly goal ring, last-7-days stats, 12-week reading calendar, You tab, Appearance setting.
+5. **Discovery and taste:** half-star ratings, vibe check (swoon, spice, laughs, tears), finish-a-book sheet, tropes, Discover tab with moods, tropes and "Your friends loved".
+6. **Sharing and extras:** 9:16 quote cards and reading recap images for Instagram stories, activity bell, scan a quote from a photo (start with free on-device OCR via Tesseract.js; only switch to a paid AI API if Lois approves).
 
 ## Working style
 
