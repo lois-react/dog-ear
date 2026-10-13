@@ -59,10 +59,10 @@ export function SearchSheet() {
     const mine = onShelf(f);
     if (mine) return go(mine.book.id);
     setOpening(`${f.source}:${f.source_id}`);
-    const id = await saveFound(f);
+    const res = await saveFound(f);
     setOpening(null);
-    if (id) go(id);
-    else toast("Couldn't open that book. Try again.");
+    if ("id" in res) go(res.id);
+    else toast(`Couldn't open that book (${res.error.slice(0, 120)})`);
   }
 
   const query = q.trim();

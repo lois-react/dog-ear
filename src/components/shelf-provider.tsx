@@ -12,7 +12,7 @@ type Ctx = {
   shelf: ShelfEntry[] | null;
   entry: (bookId: string) => ShelfEntry | undefined;
   /** Saves a search result into Dog-ear (once) and returns its id. */
-  saveFound: (found: Found) => Promise<string | null>;
+  saveFound: (found: Found) => Promise<{ id: string } | { error: string }>;
   /** Loads any book by id, from the shelf or the catalogue. */
   loadBook: (bookId: string) => Promise<Book | null>;
   setStatus: (book: Book, status: Status) => Promise<Result>;
@@ -87,17 +87,24 @@ export function ShelfProvider({ children }: { children: ReactNode }) {
 
   const saveFound = useCallback<Ctx["saveFound"]>(
     async (f) => {
-      // Insert once; if someone already added it, just look it up.
-      await supabase.from("books").upsert(f, { onConflict: "source,source_id", ignoreDuplicates: true });
-      const { data } = await supabase
-        .from("books")
-        .select(BOOK_COLUMNS)
-        .eq("source", f.source)
-        .eq("source_id", f.source_id!)
-        .maybeSingle();
-      if (!data) return null;
-      setExtra((x) => ({ ...x, [data.id]: data as Book }));
-      return data.id as string;
+      const find = () =>
+        supabase.from("books").select(BOOK_COLUMNS).eq("source", f.source).eq("source_id", f.source_id!).maybeSingle();
+      const keep = (b: Book) => {
+        setExtra((x) => ({ ...x, [b.id]: b }));
+        return { id: b.id };
+      };
+      // Someone may already have added it.
+      const found = await find();
+      if (found.data) return keep(found.data as Book);
+      const res = await supabase.from("books").insert(f).select(BOOK_COLUMNS).single();
+      if (res.data) return keep(res.data as Book);
+      // Added by someone else at the same moment.
+      if (res.error?.code === "23505") {
+        const again = await find();
+        if (again.data) return keep(again.data as Book);
+      }
+      console.error("Couldn't save book", res.error ?? found.error);
+      return { error: (res.error ?? found.error)?.message ?? "Unknown error" };
     },
     [supabase],
   );
