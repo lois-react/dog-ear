@@ -14,8 +14,11 @@ import { ago } from "@/lib/notes";
 type Item = {
   id: string;
   actor_id: string;
-  kind: "like" | "reply" | "friend_request" | "friend_accepted" | "invite" | "started" | "finished";
+  kind: "like" | "reply" | "friend_request" | "friend_accepted" | "invite" | "started" | "finished" | "buddy_invite" | "club_invite" | "checkpoint";
   book_id: string | null;
+  buddy_id?: string | null;
+  club_id?: string | null;
+  detail?: string | null;
   created_at: string;
   read_at: string | null;
 };
@@ -57,7 +60,7 @@ export function ActivitySheet() {
   useEffect(() => {
     (async () => {
       const supabase = supabaseBrowser();
-      const { data } = await supabase.from("activity").select("id, actor_id, kind, book_id, created_at, read_at").order("created_at", { ascending: false }).limit(50);
+      const { data } = await supabase.from("activity").select("*").order("created_at", { ascending: false }).limit(50);
       const list = (data as Item[]) ?? [];
       const actorIds = [...new Set(list.map((i) => i.actor_id))];
       const bookIds = [...new Set(list.map((i) => i.book_id).filter((b): b is string => !!b))];
@@ -76,10 +79,11 @@ export function ActivitySheet() {
     })();
   }, []);
 
-  function open(bookId: string | null) {
-    if (!bookId) return;
+  function open(i: Item) {
+    const to = i.buddy_id ? `/buddy/${i.buddy_id}` : i.club_id ? `/club/${i.club_id}` : i.book_id ? `/book/${i.book_id}` : null;
+    if (!to) return;
     closeSheet();
-    router.push(`/book/${bookId}`);
+    router.push(to);
   }
 
   return (
@@ -98,12 +102,15 @@ export function ActivitySheet() {
             invite: <>invited you to read {title} together</>,
             started: <>started {title}</>,
             finished: <>finished {title}</>,
+            buddy_invite: <>invited you to a buddy read of {title}</>,
+            club_invite: <>invited you to the book club <b className="font-semibold">{i.detail}</b></>,
+            checkpoint: <>Buddy read stop tomorrow: reach {i.detail} in {title}</>,
           }[i.kind];
           return (
             <div key={i.id} className="flex items-center gap-3 border-b border-line py-3 last:border-0">
               <Avatar person={who ?? { id: i.actor_id, name: "?" }} />
-              <button type="button" className="flex-1 text-left text-sm leading-[1.4]" onClick={() => open(i.book_id)} disabled={!i.book_id}>
-                <b className="font-semibold">{who?.name || who?.username || "Someone"}</b> {text}
+              <button type="button" className="flex-1 text-left text-sm leading-[1.4]" onClick={() => open(i)} disabled={!i.book_id && !i.buddy_id && !i.club_id}>
+                {i.kind !== "checkpoint" && <b className="font-semibold">{who?.name || who?.username || "Someone"}</b>} {text}
                 <span className="block text-xs text-muted">{ago(i.created_at)}</span>
               </button>
               {i.kind === "friend_request" && !done.has(i.id) && (
@@ -134,8 +141,13 @@ export function ActivitySheet() {
                   Add to Up next
                 </button>
               )}
-              {book && i.kind !== "invite" && (
-                <button type="button" onClick={() => open(book.id)} aria-label={`Open ${book.title}`} className="w-[30px] flex-none">
+              {(i.kind === "buddy_invite" || i.kind === "club_invite") && (
+                <button type="button" className="pill" onClick={() => open(i)}>
+                  See invite
+                </button>
+              )}
+              {book && !["invite", "buddy_invite", "club_invite"].includes(i.kind) && (
+                <button type="button" onClick={() => open(i)} aria-label={`Open ${book.title}`} className="w-[30px] flex-none">
                   <Cover book={book} style={{ borderRadius: 3, padding: 2 }} />
                 </button>
               )}

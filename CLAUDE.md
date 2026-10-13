@@ -65,7 +65,7 @@ Build in phases. Finish and test each phase before starting the next, and show L
    - New people pick 3 favourite books, favourite tropes, and what they like to read (for example authors from particular places, genres). Discover uses these from day one.
    - **Spotlight by preference:** Discover's spotlight follows each person's own choices. If someone picks African authors, they get an African authors spotlight; if they pick something else, they get that. Never force one focus on everyone.
    - **"Can't decide?":** picks your next read at random from your Up next pile, with a fun reveal.
-9. **Reading together**
+9. **Reading together** (done)
    - **Buddy reads with a schedule:** start one with friends, pick a start date, and the book is split into weekly checkpoints with reminders.
    - **Small book clubs:** private groups of up to about 10 people, with spoiler-safe discussion per chapter.
    - **Push notifications:** replies, likes, buddy read reminders, a friend finished a book. Works on iPhone (iOS 16.4+) and Android once Dog-ear is added to the home screen. Free (standard web push).

@@ -7,6 +7,7 @@ import { Avatar } from "@/components/avatar";
 import { GoalRing } from "@/components/goal-ring";
 import { ReadingStats, RecapButton, SavedLines } from "@/components/reading-stats";
 import { PrivacyCard } from "@/components/safety-sheets";
+import { PushCard } from "@/components/push-card";
 import { ImportSheet } from "@/components/import-sheet";
 import { ReadingPrefsSheet } from "@/components/prefs";
 import { GoalSheet, ProfileSheet } from "@/components/profile-sheets";
@@ -142,6 +143,7 @@ export default function YouPage() {
         <span className="text-xs text-muted">Bring your shelf, ratings and finished dates with you</span>
       </button>
 
+      <PushCard />
       <PrivacyCard />
 
       <SavedLines />

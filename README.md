@@ -12,7 +12,22 @@ A social reading app: track your books, save quotes and notes in the margins, an
 
 In the Supabase dashboard, open **SQL Editor**, then **New query**. Paste in every file from `supabase/migrations/`, oldest first, and press **Run** for each one.
 
-For an existing project, `supabase/live-setup/` has the same steps joined per phase. Run them in order: `phase-2.sql`, `phases-3-to-6.sql`, `phase-7.sql`, `phase-8.sql`. Supabase may warn about "destructive operations": these files replace old rules and functions with new ones and don't remove your data.
+For an existing project, `supabase/live-setup/` has the same steps joined per phase. Run them in order: `phase-2.sql`, `phases-3-to-6.sql`, `phase-7.sql`, `phase-8.sql`, `phase-9.sql`. Supabase may warn about "destructive operations": these files replace old rules and functions with new ones and don't remove your data.
+
+### Push notifications (free)
+
+1. Vercel > Project > Settings > Environment Variables: add `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `PUSH_SECRET` (make a pair with `npx web-push generate-vapid-keys`; `PUSH_SECRET` is any long random string). Redeploy.
+2. Supabase > SQL Editor, with your app's address and the same `PUSH_SECRET`:
+
+```sql
+insert into private.settings (key, value) values
+  ('push_url', 'https://YOUR-APP.vercel.app/api/push'),
+  ('push_secret', 'YOUR_PUSH_SECRET')
+on conflict (key) do update set value = excluded.value;
+```
+
+3. In the app: You tab > Notifications. On iPhone, add Dog-ear to the Home Screen first (iOS 16.4 or later).
+
 
 This creates the tables, the security rules (Row Level Security) and the storage spaces for profile photos and book cover photos.
 

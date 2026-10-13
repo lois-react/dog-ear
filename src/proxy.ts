@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { SUPABASE_KEY, SUPABASE_URL } from "@/lib/supabase/env";
 
 // Pages anyone can open without signing in.
-const PUBLIC = ["/signin", "/auth"];
+const PUBLIC = ["/signin", "/auth", "/api/push"];
 
 /**
  * Runs before every page. Keeps the sign-in session fresh and sends

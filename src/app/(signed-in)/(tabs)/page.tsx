@@ -14,6 +14,7 @@ import { useUi } from "@/components/ui";
 import { finishedThisYear } from "@/lib/books";
 import { last7, streak } from "@/lib/stats";
 import { useStats } from "@/components/stats-provider";
+import { TogetherHome } from "@/components/together-home";
 
 export default function HomePage() {
   const { profile } = useProfile();
@@ -47,6 +48,8 @@ export default function HomePage() {
           <Empty>Pick a book to start.</Empty>
         </button>
       )}
+
+      <TogetherHome />
 
       <Section title="From your friends" note="Swipe through" />
       <NoteDeck onShare={(n) => shareQuote(n)} />

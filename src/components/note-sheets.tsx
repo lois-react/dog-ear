@@ -5,6 +5,7 @@ import { Avatar } from "./avatar";
 import { FormError } from "./form";
 import { IconLock, IconMic, IconStop } from "./icons";
 import { ReportSheet } from "./safety-sheets";
+import { BuddySetupSheet } from "./together-sheets";
 import { useShelf } from "./shelf-provider";
 import { Body } from "./note-card";
 import { useFriends } from "./friends-provider";
@@ -353,7 +354,7 @@ export function ReplySheet({ note, bookTitle, onChanged }: { note: Note; bookTit
 
 export function ReadTogetherSheet({ book }: { book: Book }) {
   const { friends, readers } = useFriends();
-  const { closeSheet, toast } = useUi();
+  const { closeSheet, openSheet, toast } = useUi();
   const [sent, setSent] = useState<Set<string>>(new Set());
   const has = new Set(readers(book.id).map((r) => r.person.id));
   const others = (friends ?? []).filter((f) => !has.has(f.id));
@@ -373,6 +374,16 @@ export function ReadTogetherSheet({ book }: { book: Book }) {
       <div className="text-[13px] text-muted">
         Invite a friend to read {book.title} with you. You&apos;ll see each other&apos;s notes as you go, without spoilers.
       </div>
+      {friends && friends.length > 0 && (
+        <button
+          type="button"
+          onClick={() => openSheet(<BuddySetupSheet book={book} />)}
+          className="mt-3.5 w-full rounded-2xl border border-hair bg-hl px-4 py-3 text-left"
+        >
+          <b className="block text-sm font-semibold">Make it a buddy read</b>
+          <span className="text-xs text-muted">Pick a start date and we&apos;ll split the book into weekly stops, with reminders.</span>
+        </button>
+      )}
       <div className="mt-3.5 flex flex-col gap-2">
         {others.map((f) => (
           <button
