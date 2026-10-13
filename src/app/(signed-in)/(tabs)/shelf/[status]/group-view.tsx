@@ -28,7 +28,7 @@ export function GroupView() {
       <h1 className="mt-[18px] text-[28px] leading-[1.1] tracking-[-0.025em]">{GROUP_LABEL[status as Status]}</h1>
       {genre && <div className="mt-1 text-[13px] text-muted">{genre}</div>}
 
-      <div className="mt-5 grid grid-cols-3 gap-x-3 gap-y-[18px]">
+      <div className="mt-5 grid grid-cols-3 gap-x-3 gap-y-[18px] md:grid-cols-5 lg:grid-cols-6">
         {books.map((e) => (
           <Link key={e.book.id} href={`/book/${e.book.id}`} className="block text-left">
             <Cover book={e.book} />

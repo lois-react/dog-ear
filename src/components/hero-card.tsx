@@ -28,7 +28,7 @@ export function HeroCard({ entry }: { entry: ShelfEntry }) {
       tabIndex={0}
       onClick={open}
       onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), open())}
-      className="relative flex min-h-[220px] flex-[0_0_86%] cursor-pointer snap-center flex-col overflow-hidden rounded-[26px] bg-[#111] p-5 text-left text-white"
+      className="relative flex min-h-[220px] flex-[0_0_86%] md:flex-[0_0_48%] lg:flex-[0_0_32%] cursor-pointer snap-center flex-col overflow-hidden rounded-[26px] bg-[#111] p-5 text-left text-white"
     >
       <div
         aria-hidden="true"

@@ -189,7 +189,7 @@ export function ReaderView() {
       {file && (
         <div className="absolute inset-0 pt-[max(env(safe-area-inset-top),12px)] pb-[max(env(safe-area-inset-bottom),12px)]">
           {file.kind === "epub" ? (
-            <div className="mx-auto h-full max-w-[640px] px-5 pt-12 pb-14">
+            <div className="mx-auto h-full max-w-[640px] px-5 pt-12 pb-14 md:max-w-[1100px] md:px-10">
               <EpubView file={file.blob} startCfi={place?.cfi} savedLocations={place?.locations} fontSize={size} handlers={handlers} />
             </div>
           ) : (

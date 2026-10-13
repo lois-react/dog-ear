@@ -75,6 +75,8 @@ Build in phases. Finish and test each phase before starting the next, and show L
 
 11. **Read your own books** (done): upload DRM-free EPUB or PDF files and read them in Dog-ear (epub.js and pdf.js, both free). Files stay on the phone that added them (IndexedDB, Lois's choice "option A"); your place, quotes and notes sync as usual, and your place on the server only moves forward. Highlight text to save a quote. Moving files to server storage later (Cloudflare R2 or Supabase) is possible without changing the rest.
 
+Screens use the extra room on tablets and computers (wider pages, more books per row, two-page spread in the reader); phones are unchanged.
+
 12. **Ready to launch: signing up** (done, except Apple sign-in, which waits until Lois agrees to the paid Apple Developer account)
     - **Show-password toggle and clear password rules** on sign-up and reset (at least 8 characters, shown as you type).
     - **Sign in with Google and Apple** alongside email. Google is free. Apple needs a paid Apple Developer account (US$99 a year): ask Lois before setting it up; build Google first.

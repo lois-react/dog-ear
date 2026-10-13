@@ -79,7 +79,7 @@ export default function DiscoverPage() {
       ))}
 
       <Section title="What's your mood?" />
-      <div className="grid grid-cols-3 gap-2.5">
+      <div className="grid grid-cols-3 gap-2.5 md:grid-cols-6">
         {MOODS.map(({ key, label }) => {
           const on = key === mood;
           const Icon = MOOD_ICON[key];

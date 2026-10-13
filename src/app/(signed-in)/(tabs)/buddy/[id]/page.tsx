@@ -3,8 +3,10 @@ import { BuddyView } from "./buddy-view";
 
 export default function Page() {
   return (
-    <Suspense fallback={null}>
-      <BuddyView />
-    </Suspense>
+    <div className="md:mx-auto md:max-w-[680px]">
+      <Suspense fallback={null}>
+        <BuddyView />
+      </Suspense>
+    </div>
   );
 }

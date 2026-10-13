@@ -89,7 +89,7 @@ export function TogetherHome() {
       ) : (
         <div className="rounded-[22px] border border-hair bg-card p-4 text-[13px] text-muted shadow-card">
           Read with friends on a schedule: open any book and tap <b className="font-semibold text-ink">Buddy read</b>. Or start a small book
-          club for up to 10 friends.
+          club for up to 50 friends.
         </div>
       )}
     </>

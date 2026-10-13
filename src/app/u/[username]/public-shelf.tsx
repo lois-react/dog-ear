@@ -42,7 +42,7 @@ export function PublicShelf() {
   }, [username]);
 
   return (
-    <main className="mx-auto max-w-[460px] px-5 pt-5 pb-14">
+    <main className="mx-auto max-w-[460px] px-5 pt-5 pb-14 md:max-w-[720px]">
       <div className="flex items-center justify-between">
         <Link href="/" className="inline-block">
           <Logo />
@@ -123,7 +123,7 @@ function Profile({ p }: { p: Extract<Pub, { private: false }> }) {
       {p.finished.length > 0 && (
         <>
           <Section title="Recently finished" />
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-3 gap-3 md:grid-cols-6">
             {p.finished.map((b) => (
               <div key={b.id}>
                 <Cover book={b} />

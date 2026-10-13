@@ -41,7 +41,7 @@ export default function ShelfPage() {
         ))}
       </div>
 
-      <div className="mt-5 grid grid-cols-2 gap-x-3.5 gap-y-[26px]">
+      <div className="mt-5 grid grid-cols-2 gap-x-3.5 gap-y-[26px] md:grid-cols-4">
         {STATUSES.map((status) => {
           const books = mine.filter((e) => e.status === status && inGenre(e.book.genre));
           return (

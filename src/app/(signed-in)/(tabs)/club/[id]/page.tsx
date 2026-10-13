@@ -3,8 +3,10 @@ import { ClubView } from "./club-view";
 
 export default function Page() {
   return (
-    <Suspense fallback={null}>
-      <ClubView />
-    </Suspense>
+    <div className="md:mx-auto md:max-w-[680px]">
+      <Suspense fallback={null}>
+        <ClubView />
+      </Suspense>
+    </div>
   );
 }

@@ -3,8 +3,10 @@ import { BookView } from "./book-view";
 
 export default function BookPage() {
   return (
-    <Suspense fallback={null}>
-      <BookView />
-    </Suspense>
+    <div className="md:mx-auto md:max-w-[680px]">
+      <Suspense fallback={null}>
+        <BookView />
+      </Suspense>
+    </div>
   );
 }

@@ -68,7 +68,7 @@ export function Demo() {
   const markerAt = NOTES.findIndex((n) => n.page > page);
 
   return (
-    <main className="mx-auto max-w-[460px] px-5 pt-5 pb-16">
+    <main className="mx-auto max-w-[460px] px-5 pt-5 pb-16 md:max-w-[640px]">
       <div className="flex items-center justify-between">
         <Logo />
         <CloseButton fallback="/signin" />

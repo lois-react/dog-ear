@@ -33,6 +33,7 @@ export function EpubView({
     let book: EpubBook | null = null;
     let cancelled = false;
     let mapped = false; // percentages are only right once the page map is complete
+    let measuring: Promise<unknown> = Promise.resolve();
     (async () => {
       const ePub = (await import("epubjs")).default;
       book = ePub(await file.arrayBuffer());
@@ -41,7 +42,9 @@ export function EpubView({
         width: "100%",
         height: "100%",
         flow: "paginated",
-        spread: "none",
+        // Two pages side by side on a wide screen (iPad, computer), one on a phone.
+        spread: "auto",
+        minSpreadWidth: 900,
         allowScriptedContent: false,
       });
       rendition.current = r;
@@ -111,13 +114,16 @@ export function EpubView({
         h.current.onMove({ cfi: loc.start.cfi, share: pct, atEnd: loc.atEnd });
       });
 
-      await r.display(startCfi || undefined);
+      measuring = r.display(startCfi || undefined);
+      await measuring;
+      if (cancelled) return;
       h.current.onReady();
 
       // A page map makes percentages exact. Work it out once, then reuse it.
       if (savedLocations) book.locations.load(savedLocations);
       else {
-        await book.locations.generate(1200);
+        measuring = book.locations.generate(1200);
+        await measuring;
         if (!cancelled) h.current.onLocations(book.locations.save());
       }
       mapped = true;
@@ -129,10 +135,14 @@ export function EpubView({
     return () => {
       cancelled = true;
       rendition.current = null;
-      // Closing while the book is still opening: let it finish first, or the
-      // library trips over its own half-loaded parts.
+      // Closing while the book is still opening or being measured: let that
+      // finish first, or the library trips over its own half-cleared parts.
       const b = book;
-      if (b) b.opened.then(() => b.destroy()).catch(() => {});
+      if (b)
+        b.opened
+          .then(() => measuring)
+          .then(() => b.destroy())
+          .catch(() => {});
     };
     // Only reload when the file changes; size changes are applied below.
     // eslint-disable-next-line react-hooks/exhaustive-deps

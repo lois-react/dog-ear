@@ -52,7 +52,9 @@ export default function HomePage() {
       <TogetherHome />
 
       <Section title="From your friends" note="Swipe through" />
-      <NoteDeck onShare={(n) => shareQuote(n)} />
+      <div className="md:mx-auto md:max-w-[560px]">
+        <NoteDeck onShare={(n) => shareQuote(n)} />
+      </div>
     </>
   );
 }
