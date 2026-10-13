@@ -13,7 +13,7 @@ import { useProfile } from "@/components/profile-provider";
 import { useShelf } from "@/components/shelf-provider";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { readCache, readFresh, writeCache, writeFresh } from "@/lib/cache";
-import { searchBooks, type Found } from "@/lib/books";
+import type { Found } from "@/lib/books";
 import { MOODS, SPOTLIGHTS, type TastedBook } from "@/lib/taste";
 
 const MOOD_ICON = {
@@ -176,11 +176,11 @@ function useTopped(rpc: (() => PromiseLike<{ data: unknown }>) | null, query: st
       // Everything at once rather than one after another.
       const search =
         query && !saved
-          ? searchBooks(query, ctrl.signal)
-              .then((r) => {
-                const withCovers = r.filter((f) => f.cover_url);
-                writeFresh(catKey, userId, withCovers);
-                return withCovers;
+          ? fetch(`/api/catalogue?q=${encodeURIComponent(query)}`, { signal: ctrl.signal })
+              .then((r) => (r.ok ? (r.json() as Promise<Found[]>) : []))
+              .then((found) => {
+                if (found.length) writeFresh(catKey, userId, found);
+                return found;
               })
               .catch(() => [] as Found[])
           : Promise.resolve(saved ?? []);

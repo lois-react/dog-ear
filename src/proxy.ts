@@ -50,6 +50,6 @@ function redirect(request: NextRequest, from: NextResponse, to: string) {
 export const config = {
   matcher: [
     // Everything except static files, icons and the PWA files.
-    "/((?!_next/static|_next/image|_vercel|favicon.ico|icons/|covers/|manifest.webmanifest|sw.js|offline.html|reader/|.*\\.(?:png|jpg|jpeg|svg|webp|ico|woff2?)$).*)",
+    "/((?!_next/static|_next/image|_vercel|api/cover|api/catalogue|favicon.ico|icons/|covers/|manifest.webmanifest|sw.js|offline.html|reader/|.*\\.(?:png|jpg|jpeg|svg|webp|ico|woff2?)$).*)",
   ],
 };

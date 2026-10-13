@@ -5,8 +5,10 @@ import { SUPABASE_URL } from "@/lib/supabase/env";
 const ALLOWED = new Set(["covers.openlibrary.org", "books.google.com", "books.googleusercontent.com", new URL(SUPABASE_URL).host]);
 
 /**
- * Passes a book cover through our own address, so share cards (drawn on a
- * canvas in the browser) are allowed to include it.
+ * Passes a book cover through our own address. Share cards (drawn on a canvas)
+ * need this, and covers load much faster: Vercel's cache keeps each one close
+ * to readers after the first person sees it, instead of every phone waiting on
+ * Open Library.
  */
 export async function GET(request: NextRequest) {
   const raw = request.nextUrl.searchParams.get("u");
@@ -23,6 +25,11 @@ export async function GET(request: NextRequest) {
   const type = res.headers.get("content-type") ?? "";
   if (!res.ok || !type.startsWith("image/")) return new Response("Cover not found", { status: 404 });
   return new Response(res.body, {
-    headers: { "content-type": type, "cache-control": "public, max-age=86400, immutable" },
+    headers: {
+      "content-type": type,
+      // A cover at a given address never changes: keep it on phones and in Vercel's cache for a year.
+      "cache-control": "public, max-age=31536000, immutable",
+      "cdn-cache-control": "public, s-maxage=31536000, immutable",
+    },
   });
 }

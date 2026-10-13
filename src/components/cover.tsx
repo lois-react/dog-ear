@@ -56,7 +56,12 @@ export function Cover({
   );
 }
 
-/** Open Library serves three sizes; small covers don't need the large one. */
+/**
+ * Open Library covers: the smaller size for small covers, and fetched through
+ * our own cached address, because Open Library itself is often slow.
+ */
 function sized(url: string, thumb: boolean) {
-  return thumb ? url.replace(/^(https:\/\/covers\.openlibrary\.org\/b\/[a-z]+\/[^-]+)-L\.jpg$/, "$1-M.jpg") : url;
+  if (!url.startsWith("https://covers.openlibrary.org/")) return url;
+  const u = thumb ? url.replace(/^(https:\/\/covers\.openlibrary\.org\/b\/[a-z]+\/[^-]+)-L\.jpg$/, "$1-M.jpg") : url;
+  return `/api/cover?u=${encodeURIComponent(u)}`;
 }
