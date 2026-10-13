@@ -11,11 +11,14 @@ import { useProfile } from "@/components/profile-provider";
 import { useShelf } from "@/components/shelf-provider";
 import { useUi } from "@/components/ui";
 import { finishedThisYear } from "@/lib/books";
+import { last7, streak } from "@/lib/stats";
+import { useStats } from "@/components/stats-provider";
 
 export default function HomePage() {
   const { profile } = useProfile();
   const { shelf } = useShelf();
   const { openSheet } = useUi();
+  const { sessions } = useStats();
   const reading = (shelf ?? []).filter((e) => e.status === "reading");
 
   return (
@@ -23,10 +26,9 @@ export default function HomePage() {
       <TopBar />
 
       <div className="mt-4 grid grid-cols-3 gap-2.5">
-        {/* Streak and reading time arrive with reading sessions in Phase 4. */}
-        <Stat icon={<IconFlame />} label="Streak" value={0} unit=" days" />
+        <Stat icon={<IconFlame />} label="Streak" value={sessions ? streak(sessions) : 0} unit=" days" />
         <Stat icon={<IconTarget />} label="Goal" value={finishedThisYear(shelf)} unit={`/${profile?.yearly_goal ?? "–"}`} />
-        <Stat icon={<IconClock />} label="This week" value={0} unit=" min" />
+        <Stat icon={<IconClock />} label="This week" value={sessions ? last7(sessions).minutes : 0} unit=" min" />
       </div>
 
       <Section title="Currently reading" note={`${reading.length} ${reading.length === 1 ? "book" : "books"}`} />

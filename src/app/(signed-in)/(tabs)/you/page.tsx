@@ -5,6 +5,7 @@ import { TopBar } from "@/components/top-bar";
 import { Card, PageTitle } from "@/components/bits";
 import { Avatar } from "@/components/avatar";
 import { GoalRing } from "@/components/goal-ring";
+import { ReadingStats, SavedLines } from "@/components/reading-stats";
 import { GoalSheet, ProfileSheet } from "@/components/profile-sheets";
 import { useProfile } from "@/components/profile-provider";
 import { useUi } from "@/components/ui";
@@ -65,6 +66,8 @@ export default function YouPage() {
         </div>
       </div>
 
+      <ReadingStats />
+
       <Card className="mt-3 flex items-center gap-3.5">
         <Avatar person={profile} size={52} />
         <div className="min-w-0 flex-1">
@@ -116,6 +119,8 @@ export default function YouPage() {
           })}
         </div>
       </Card>
+
+      <SavedLines />
 
       <div className="mt-4 flex justify-center gap-6">
         <Link href="/reset-password" className="linkbtn text-muted">

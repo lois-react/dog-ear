@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, use, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { IconX } from "./icons";
 
 /*
  * App-wide bottom sheet and toast, matching the prototype's #sheet and #toast.
@@ -86,6 +87,17 @@ export function UiProvider({ children }: { children: ReactNode }) {
             className={`fixed inset-x-0 bottom-0 z-11 mx-auto max-h-[90%] max-w-[500px] overflow-y-auto rounded-t-[28px] bg-bg px-5 pt-2.5 pb-[calc(24px+env(safe-area-inset-bottom,0px))] outline-none transition-transform duration-320 ease-[cubic-bezier(.2,.8,.2,1)] ${open ? "translate-y-0" : "translate-y-[105%]"}`}
           >
             <div className="mx-auto mb-3.5 h-[5px] w-10 rounded-[5px] bg-line" />
+            {/* Stays in the top corner while a long sheet scrolls. */}
+            <div className="sticky top-0 z-2 flex h-0 justify-end">
+              <button
+                type="button"
+                onClick={closeSheet}
+                aria-label="Close"
+                className="-mt-3 -mr-1.5 grid h-9 w-9 place-items-center rounded-full bg-soft text-ink"
+              >
+                <IconX className="h-4 w-4" />
+              </button>
+            </div>
             {content}
           </div>
         </>

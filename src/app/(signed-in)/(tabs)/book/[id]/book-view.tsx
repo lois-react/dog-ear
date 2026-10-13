@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { Cover } from "@/components/cover";
 import { Empty } from "@/components/bits";
-import { IconBack, IconBook, IconPlus } from "@/components/icons";
+import { IconBack, IconBook, IconPlay, IconPlus } from "@/components/icons";
+import { useFocus } from "@/components/focus";
 import { UpdatePageSheet } from "@/components/book-sheets";
 import { useShelf } from "@/components/shelf-provider";
 import { useUi } from "@/components/ui";
@@ -26,6 +27,7 @@ export function BookView() {
   const [loaded, setLoaded] = useState<{ id: string; book: Book | null } | null>(null);
   const mine = entry(id);
   const { readers } = useFriends();
+  const focus = useFocus();
   const { notes, revealing, reload, like } = useBookNotes(id, mine?.current_page, mine?.status);
 
   useEffect(() => {
@@ -114,7 +116,17 @@ export function BookView() {
       )}
 
       {mine && mine.status !== "want" && (
-        <div className="mt-3.5 grid grid-cols-1 gap-2.5">
+        <div className={`mt-3.5 grid gap-2.5 ${mine.status === "reading" ? "grid-cols-2" : "grid-cols-1"}`}>
+          {mine.status === "reading" && (
+            <button
+              type="button"
+              onClick={() => focus.start(book, mine.current_page)}
+              className="flex items-center justify-center gap-2 rounded-2xl bg-ink p-3.5 text-sm font-semibold text-inv shadow-card"
+            >
+              <IconPlay className="h-[18px] w-[18px]" />
+              Start session
+            </button>
+          )}
           <button
             type="button"
             onClick={() => openSheet(<NoteSheet book={book} page={mine.current_page} onSaved={reload} />)}

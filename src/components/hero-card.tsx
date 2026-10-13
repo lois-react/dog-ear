@@ -2,7 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { Cover } from "./cover";
-import { IconPen } from "./icons";
+import { IconPen, IconPlay } from "./icons";
+import { useFocus } from "./focus";
 import { UpdatePageSheet } from "./book-sheets";
 import { useUi } from "./ui";
 import { Avatar } from "./avatar";
@@ -18,6 +19,7 @@ export function HeroCard({ entry }: { entry: ShelfEntry }) {
   const router = useRouter();
   const { openSheet } = useUi();
   const readers = useFriends().readers(book.id);
+  const focus = useFocus();
   const open = () => router.push(`/book/${book.id}`);
 
   return (
@@ -71,6 +73,17 @@ export function HeroCard({ entry }: { entry: ShelfEntry }) {
             >
               <IconPen className="h-3.5 w-3.5" />
               Update page
+            </button>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                focus.start(book, page);
+              }}
+              className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-white/16 px-3.5 py-[9px] text-xs font-semibold whitespace-nowrap text-white backdrop-blur-[6px]"
+            >
+              <IconPlay className="h-3.5 w-3.5" />
+              Start session
             </button>
           </div>
         </div>

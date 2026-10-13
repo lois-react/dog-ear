@@ -340,6 +340,14 @@
   .reveal .lock-chip {
     animation: chip-out 0.5s ease forwards;
   }
+  @keyframes fadein {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
   @keyframes note-clear {
     to {
       filter: blur(0);
