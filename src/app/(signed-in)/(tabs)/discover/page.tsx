@@ -65,9 +65,9 @@ export default function DiscoverPage() {
         Search title or author
       </button>
 
-      {picked && <ToppedRow spec={picked} title="Picked for you" note="from your favourites" />}
-      {spotlights.map((sp) => (
-        <ToppedRow key={sp.key} spec={sp} title={sp.label} note="spotlight" />
+      {picked && <ToppedRow spec={picked} title="Picked for you" note="from your favourites" first />}
+      {spotlights.map((sp, i) => (
+        <ToppedRow key={sp.key} spec={sp} title={sp.label} note="spotlight" first={!picked && i === 0} />
       ))}
 
       <Section title="What's your mood?" />
@@ -143,7 +143,7 @@ function useRow<T>(key: string | null, load: (() => Promise<T | null>) | null) {
 }
 
 /** Picked for you and spotlight rows: Dog-ear's own matches, topped up from the catalogues. */
-function ToppedRow({ spec, title, note }: { spec: ToppedSpec; title: string; note: string }) {
+function ToppedRow({ spec, title, note, first = false }: { spec: ToppedSpec; title: string; note: string; first?: boolean }) {
   const { userId, profile } = useProfile();
   const { shelf } = useShelf();
   const [books, setBooks] = useState<Tile[] | null>(null);
@@ -165,13 +165,13 @@ function ToppedRow({ spec, title, note }: { spec: ToppedSpec; title: string; not
   return (
     <>
       <Section title={title} note={note} />
-      <Row books={books} />
+      <Row books={books} eager={first} />
     </>
   );
 }
 
 /** A sideways-scrolling row of covers (prototype rowOf). */
-function Row({ books }: { books: Tile[] | null }) {
+function Row({ books, eager = false }: { books: Tile[] | null; eager?: boolean }) {
   const { saveFound } = useShelf();
   const { toast } = useUi();
   const router = useRouter();
@@ -190,10 +190,10 @@ function Row({ books }: { books: Tile[] | null }) {
   if (!books.length) return <p className="py-2.5 text-[13px] text-muted">Nothing here yet.</p>;
   return (
     <div className="no-scrollbar -mx-5 mt-3.5 flex gap-3.5 overflow-x-auto px-5 pt-1 pb-2.5">
-      {books.map((b) =>
+      {books.map((b, i) =>
         b.id ? (
           <Link key={b.id} href={`/book/${b.id}`} className="block w-[112px] min-w-0 flex-none text-left">
-            <Cover thumb book={b} />
+            <Cover thumb eager={eager && i < 4} book={b} />
             <div className="mt-2 line-clamp-2 text-xs leading-[1.25] font-semibold">{b.title}</div>
             {b.readers > 0 ? (
               <div className="mt-1 flex gap-1.5 text-[11px] text-muted">
@@ -221,7 +221,7 @@ function Row({ books }: { books: Tile[] | null }) {
               else toast("Couldn't open that book. Try again.");
             }}
           >
-            <Cover thumb book={b} />
+            <Cover thumb eager={eager && i < 4} book={b} />
             <div className="mt-2 line-clamp-2 text-xs leading-[1.25] font-semibold">{b.title}</div>
             <div className="truncate text-[11px] text-muted">{b.author}</div>
           </button>

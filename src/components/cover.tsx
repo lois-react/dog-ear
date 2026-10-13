@@ -18,12 +18,15 @@ export function Cover({
   className = "",
   style,
   thumb = false,
+  eager = false,
 }: {
   book: CoverBook;
   className?: string;
   style?: CSSProperties;
   /** Shown small (lists, rows): fetch a smaller image. */
   thumb?: boolean;
+  /** On screen straight away: load it first rather than when scrolled to. */
+  eager?: boolean;
 }) {
   if (book.cover_url) {
     // Only downloads when it's about to come on screen.
@@ -33,7 +36,8 @@ export function Cover({
         <img
           src={sized(book.cover_url, thumb)}
           alt={`Cover of ${book.title}`}
-          loading="lazy"
+          loading={eager ? "eager" : "lazy"}
+          fetchPriority={eager ? "high" : "auto"}
           decoding="async"
           draggable={false}
           className="cv-fade"

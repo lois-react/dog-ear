@@ -8,7 +8,7 @@ import { supabaseBrowser } from "./supabase/client";
 import { readCache, readFresh, writeCache, writeFresh } from "./cache";
 import type { Found, ShelfEntry } from "./books";
 import type { Profile } from "./profile";
-import { SPOTLIGHTS, type TastedBook } from "./taste";
+import { MOODS, SPOTLIGHTS, type TastedBook } from "./taste";
 
 export type Tile = TastedBook | (Found & { id?: undefined });
 export type Ctx = { userId: string; favIds: string[]; shelf: ShelfEntry[] | null };
@@ -137,13 +137,17 @@ export async function warmDiscover(ctx: Ctx, profile: Profile) {
   warmedAt = Date.now();
   const u = ctx.userId;
   const topped = [pickedSpec(profile), ...spotlightSpecs(profile)].filter((s): s is ToppedSpec => !!s);
+  let tropes: string[] = [];
   await Promise.all([
     shared(u, "mood:swoony", moodRow("swoony")),
     shared(u, "loved", lovedRow),
     shared(u, "tropes", tropeList).then((t) => {
-      const first = orderTropes(t ?? [], profile.fav_tropes)[0];
-      return first ? shared(u, `trope:${first}`, tropeRow(first)) : null;
+      tropes = orderTropes(t ?? [], profile.fav_tropes);
+      return tropes[0] ? shared(u, `trope:${tropes[0]}`, tropeRow(tropes[0])) : null;
     }),
     ...topped.map((s) => shared(u, s.key, () => buildTopped(s, ctx))),
   ]);
+  // Then, gently, the other moods and the next few tropes, so tapping them is instant.
+  for (const m of MOODS.map((x) => x.key).filter((k) => k !== "swoony")) await shared(u, `mood:${m}`, moodRow(m));
+  for (const t of tropes.slice(1, 4)) await shared(u, `trope:${t}`, tropeRow(t));
 }
