@@ -7,9 +7,10 @@ export type Profile = {
   avatar_url: string | null;
   yearly_goal: number;
   theme: Theme;
+  is_private: boolean;
 };
 
-export const PROFILE_COLUMNS = "id, name, username, avatar_url, yearly_goal, theme";
+export const PROFILE_COLUMNS = "id, name, username, avatar_url, yearly_goal, theme, is_private";
 
 /** Lowercase letters, numbers and underscores, 3 to 20 characters. */
 export const USERNAME_RE = /^[a-z0-9_]{3,20}$/;

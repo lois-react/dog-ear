@@ -22,6 +22,13 @@ type Ctx = {
   addManual: (b: { title: string; author: string; pages: number | null; genre: string | null; cover: Blob | null }) => Promise<string | null>;
   remove: (bookId: string) => Promise<Result>;
   setRating: (book: Book, rating: number | null) => Promise<Result>;
+  /** Moves your percent (Kindle and ebooks). 100% marks the book Finished. */
+  setPercent: (book: Book, percent: number) => Promise<Result & { finished: boolean }>;
+  /** Switch between tracking by pages and by percent, keeping your place. */
+  setMode: (book: Book, mode: "pages" | "percent") => Promise<Result>;
+  setHidden: (book: Book, hidden: boolean) => Promise<Result>;
+  /** Fetch your shelf again (after an import). */
+  reload: () => Promise<void>;
 };
 
 const ShelfContext = createContext<Ctx | null>(null);
@@ -32,7 +39,7 @@ export function useShelf() {
   return ctx;
 }
 
-const ENTRY_COLUMNS = `status, current_page, rating, started_at, finished_at, updated_at, book:books(${BOOK_COLUMNS})`;
+const ENTRY_COLUMNS = `status, current_page, progress_mode, current_percent, hidden, rating, started_at, finished_at, updated_at, book:books(${BOOK_COLUMNS})`;
 const SAVE_FAILED = "Couldn't save. Check your connection and try again.";
 
 /** Loads your shelf once and keeps every screen in step when it changes. */
@@ -43,15 +50,16 @@ export function ShelfProvider({ children }: { children: ReactNode }) {
   const [shelf, setShelf] = useState<ShelfEntry[] | null>(null);
   const [extra, setExtra] = useState<Record<string, Book>>({}); // books opened but not on the shelf
 
-  useEffect(() => {
+  const reload = useCallback(async () => {
     if (!userId) return;
-    supabase
-      .from("user_books")
-      .select(ENTRY_COLUMNS)
-      .eq("user_id", userId)
-      .order("updated_at", { ascending: false })
-      .then(({ data }) => setShelf((data as unknown as ShelfEntry[]) ?? []));
+    const { data } = await supabase.from("user_books").select(ENTRY_COLUMNS).eq("user_id", userId).order("updated_at", { ascending: false });
+    setShelf((data as unknown as ShelfEntry[]) ?? []);
   }, [supabase, userId]);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loading from the server
+    reload();
+  }, [reload]);
 
   const byId = useMemo(() => new Map((shelf ?? []).map((e) => [e.book.id, e])), [shelf]);
   const entry = useCallback((id: string) => byId.get(id), [byId]);
@@ -112,14 +120,19 @@ export function ShelfProvider({ children }: { children: ReactNode }) {
       const patch: Partial<ShelfEntry> = { status };
       if (status === "read") {
         patch.current_page = book.pages ?? cur?.current_page ?? 0;
+        patch.current_percent = 100;
         patch.finished_at = now;
       } else {
         patch.finished_at = null;
       }
-      if (status === "want") patch.current_page = 0;
+      if (status === "want") {
+        patch.current_page = 0;
+        patch.current_percent = 0;
+      }
       if (status === "reading") {
         if (!cur?.started_at) patch.started_at = now;
         if (book.pages && (cur?.current_page ?? 0) >= book.pages) patch.current_page = 0;
+        if (Number(cur?.current_percent ?? 0) >= 100) patch.current_percent = 0;
       }
       return write(book, patch);
     },
@@ -132,6 +145,7 @@ export function ShelfProvider({ children }: { children: ReactNode }) {
       const finished = !!book.pages && p >= book.pages;
       const cur = byId.get(book.id);
       const patch: Partial<ShelfEntry> = { current_page: p };
+      if (book.pages) patch.current_percent = Math.min(100, Math.round((p / book.pages) * 10000) / 100);
       if (finished) Object.assign(patch, { status: "read", finished_at: new Date().toISOString() });
       else if (!cur || cur.status !== "reading") Object.assign(patch, { status: "reading", started_at: cur?.started_at ?? new Date().toISOString() });
       const r = await write(book, patch);
@@ -188,8 +202,38 @@ export function ShelfProvider({ children }: { children: ReactNode }) {
 
   const setRating = useCallback<Ctx["setRating"]>((book, rating) => write(book, { rating }), [write]);
 
+  const setPercent = useCallback<Ctx["setPercent"]>(
+    async (book, percent) => {
+      const v = Math.max(0, Math.min(100, Math.round(percent * 100) / 100));
+      const finished = v >= 100;
+      const cur = byId.get(book.id);
+      const patch: Partial<ShelfEntry> = { current_percent: v, progress_mode: "percent" };
+      if (book.pages) patch.current_page = Math.round((v / 100) * book.pages);
+      if (finished) Object.assign(patch, { status: "read", finished_at: new Date().toISOString() });
+      else if (!cur || cur.status !== "reading") Object.assign(patch, { status: "reading", started_at: cur?.started_at ?? new Date().toISOString() });
+      const r = await write(book, patch);
+      return { ...r, finished: finished && !r.error };
+    },
+    [byId, write],
+  );
+
+  const setMode = useCallback<Ctx["setMode"]>(
+    (book, mode) => {
+      const cur = byId.get(book.id);
+      const patch: Partial<ShelfEntry> = { progress_mode: mode };
+      if (cur && book.pages) {
+        if (mode === "percent") patch.current_percent = Math.min(100, Math.round((cur.current_page / book.pages) * 10000) / 100);
+        else patch.current_page = Math.round((Number(cur.current_percent) / 100) * book.pages);
+      }
+      return write(book, patch);
+    },
+    [byId, write],
+  );
+
+  const setHidden = useCallback<Ctx["setHidden"]>((book, hidden) => write(book, { hidden }), [write]);
+
   return (
-    <ShelfContext value={{ shelf, entry, saveFound, loadBook, setStatus, setPage, setPages, addManual, remove, setRating }}>
+    <ShelfContext value={{ shelf, entry, saveFound, loadBook, setStatus, setPage, setPages, addManual, remove, setRating, setPercent, setMode, setHidden, reload }}>
       {children}
     </ShelfContext>
   );

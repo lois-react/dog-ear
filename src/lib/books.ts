@@ -25,6 +25,11 @@ export type ShelfEntry = {
   book: Book;
   status: Status;
   current_page: number;
+  /** "pages", or "percent" for Kindle and ebooks. */
+  progress_mode: "pages" | "percent";
+  current_percent: number;
+  /** Kept off friends' view of your shelf. */
+  hidden: boolean;
   rating: number | null;
   started_at: string | null;
   finished_at: string | null;
@@ -206,4 +211,36 @@ export function finishedThisYear(shelf: ShelfEntry[] | null) {
   if (!shelf?.length) return 0; // also keeps the clock out of the pre-built page
   const y = new Date().getFullYear();
   return shelf.filter((e) => e.status === "read" && e.finished_at && new Date(e.finished_at).getFullYear() === y).length;
+}
+
+/** Where you are in a book as a share from 0 to 1, or null if it can't be known. */
+export function position(e: Pick<ShelfEntry, "status" | "current_page" | "progress_mode" | "current_percent">, pages: number | null) {
+  if (e.status === "read") return 1;
+  if (e.progress_mode === "percent") return Number(e.current_percent) / 100;
+  return pages ? e.current_page / pages : null;
+}
+
+/** 0 to 100 for progress bars. */
+export function progressPct(e: ShelfEntry) {
+  return Math.round((position(e, e.book.pages) ?? 0) * 100);
+}
+
+/** "p. 96 of 280", "p. 96" or "45%". */
+export function progressLabel(e: ShelfEntry, withTotal = true) {
+  if (e.progress_mode === "percent") return `${Math.round(Number(e.current_percent))}%`;
+  return `p. ${e.current_page}${withTotal && e.book.pages ? ` of ${e.book.pages}` : ""}`;
+}
+
+/** A note's or reply's place in a book, as a share from 0 to 1 (or null). */
+export function pointPosition(page: number | null | undefined, percent: number | null | undefined, pages: number | null) {
+  if (percent !== null && percent !== undefined) return Number(percent) / 100;
+  return page && pages ? page / pages : null;
+}
+
+/** "p. 200" or "45%": a note's place, shown in the reader's own units when we can convert. */
+export function pointLabel(page: number | null | undefined, percent: number | null | undefined, pages: number | null, mode: "pages" | "percent" = "pages") {
+  if (mode === "percent" && page && pages && (percent === null || percent === undefined)) return `${Math.max(1, Math.round((page / pages) * 100))}%`;
+  if (mode === "pages" && percent !== null && percent !== undefined && pages) return `p. ${Math.max(1, Math.round((Number(percent) / 100) * pages))}`;
+  if (percent !== null && percent !== undefined) return `${Math.round(Number(percent))}%`;
+  return `p. ${page}`;
 }

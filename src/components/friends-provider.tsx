@@ -7,7 +7,7 @@ import { useProfile } from "./profile-provider";
 import { useShelf } from "./shelf-provider";
 
 export type Person = { id: string; name: string; username: string | null; avatar_url: string | null };
-export type Reader = { person: Person; status: Status; current_page: number };
+export type Reader = { person: Person; status: Status; current_page: number; progress_mode: "pages" | "percent"; current_percent: number };
 
 type Ctx = {
   friends: Person[] | null;
@@ -43,7 +43,9 @@ export function FriendsProvider({ children }: { children: ReactNode }) {
   const [friends, setFriends] = useState<Person[] | null>(null);
   const [incoming, setIncoming] = useState<Person[]>([]);
   const [outgoing, setOutgoing] = useState<Person[]>([]);
-  const [shelves, setShelves] = useState<{ user_id: string; book_id: string; status: Status; current_page: number }[]>([]);
+  const [shelves, setShelves] = useState<
+    { user_id: string; book_id: string; status: Status; current_page: number; progress_mode: "pages" | "percent"; current_percent: number }[]
+  >([]);
 
   const refresh = useCallback(async () => {
     if (!me) return;
@@ -64,7 +66,7 @@ export function FriendsProvider({ children }: { children: ReactNode }) {
     if (accepted.length) {
       const { data: sh } = await supabase
         .from("user_books")
-        .select("user_id, book_id, status, current_page")
+        .select("user_id, book_id, status, current_page, progress_mode, current_percent")
         .in(
           "user_id",
           accepted.map((p) => p.id),
@@ -92,7 +94,13 @@ export function FriendsProvider({ children }: { children: ReactNode }) {
     (bookId: string) =>
       shelves
         .filter((s) => s.book_id === bookId && people.has(s.user_id) && s.user_id !== me)
-        .map((s) => ({ person: people.get(s.user_id)!, status: s.status, current_page: s.current_page })),
+        .map((s) => ({
+          person: people.get(s.user_id)!,
+          status: s.status,
+          current_page: s.current_page,
+          progress_mode: s.progress_mode,
+          current_percent: Number(s.current_percent),
+        })),
     [shelves, people, me],
   );
 

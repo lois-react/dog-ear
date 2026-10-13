@@ -7,6 +7,7 @@ import { Empty } from "@/components/bits";
 import { IconBack, IconBook, IconPlay, IconPlus } from "@/components/icons";
 import { useFocus } from "@/components/focus";
 import { useShareQuote } from "@/components/share-sheet";
+import { ReportSheet } from "@/components/safety-sheets";
 import { UpdatePageSheet } from "@/components/book-sheets";
 import { useShelf } from "@/components/shelf-provider";
 import { useUi } from "@/components/ui";
@@ -16,7 +17,7 @@ import { NoteCard } from "@/components/note-card";
 import { NoteSheet, ReadTogetherSheet, ReplySheet } from "@/components/note-sheets";
 import { useFriends, type Reader } from "@/components/friends-provider";
 import { useBookNotes } from "@/components/use-notes";
-import { STATUS_LABEL, STATUSES, pct, type Book, type ShelfEntry, type Status } from "@/lib/books";
+import { STATUS_LABEL, STATUSES, pointPosition, position, type Book, type ShelfEntry, type Status } from "@/lib/books";
 import type { Note } from "@/lib/notes";
 import { Stars } from "@/components/stars";
 import { FinishSheet, TropeSheet, VIBE_ICON, useFinishSheet } from "@/components/taste-sheets";
@@ -27,7 +28,7 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 export function BookView() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
-  const { entry, loadBook, setStatus } = useShelf();
+  const { entry, loadBook, setStatus, setHidden } = useShelf();
   const { toast, openSheet } = useUi();
   const [loaded, setLoaded] = useState<{ id: string; book: Book | null } | null>(null);
   const mine = entry(id);
@@ -45,7 +46,7 @@ export function BookView() {
       .then(({ data }) => setTropes((data ?? []).map((t) => t.trope)));
   }, [id]);
   useEffect(() => loadTropes(), [loadTropes]);
-  const { notes, revealing, reload, like } = useBookNotes(id, mine?.current_page, mine?.status);
+  const { notes, revealing, reload, like } = useBookNotes(id, `${mine?.current_page}:${mine?.current_percent}:${mine?.progress_mode}`, mine?.status);
 
   useEffect(() => {
     let live = true;
@@ -151,7 +152,7 @@ export function BookView() {
           {mine.status === "reading" && (
             <button
               type="button"
-              onClick={() => focus.start(book, mine.current_page)}
+              onClick={() => focus.start(book, mine)}
               className="flex items-center justify-center gap-2 rounded-2xl bg-ink p-3.5 text-sm font-semibold text-inv shadow-card"
             >
               <IconPlay className="h-[18px] w-[18px]" />
@@ -160,7 +161,9 @@ export function BookView() {
           )}
           <button
             type="button"
-            onClick={() => openSheet(<NoteSheet book={book} page={mine.current_page} onSaved={reload} />)}
+            onClick={() => openSheet(
+                <NoteSheet book={book} page={mine.current_page} percent={Number(mine.current_percent)} mode={mine.progress_mode} onSaved={reload} />,
+              )}
             className="flex items-center justify-center gap-2 rounded-2xl border border-hair bg-card p-3.5 text-sm font-semibold shadow-card"
           >
             <IconPlus className="h-[18px] w-[18px]" />
@@ -173,7 +176,7 @@ export function BookView() {
         <Progress
           entry={mine}
           readers={readers(book.id)}
-          onUpdate={() => openSheet(<UpdatePageSheet book={book} page={mine.current_page} />)}
+          onUpdate={() => openSheet(<UpdatePageSheet book={book} entry={mine} />)}
         />
       )}
 
@@ -188,73 +191,107 @@ export function BookView() {
         onLike={like}
         onReply={(n) => openSheet(<ReplySheet note={n} bookTitle={book.title} onChanged={reload} />)}
         onShare={(n) => shareQuote(n, book)}
+        onMore={(n) => openSheet(<ReportSheet target={{ note: n }} onDone={reload} />)}
       />
 
       {mine && (
-        <div className="mt-6 text-center">
-          <button type="button" className="linkbtn text-[13px] text-muted" onClick={() => openSheet(<RemoveSheet book={book} />)}>
-            Remove from my shelf
+        <>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={mine.hidden}
+            onClick={async () => {
+              const { error } = await setHidden(book, !mine.hidden);
+              toast(error ?? (mine.hidden ? "Friends can see this book again" : "Hidden from friends"));
+            }}
+            className="mt-6 flex w-full items-center gap-3 rounded-[18px] border border-hair bg-card px-3.5 py-3 text-left shadow-card"
+          >
+            <span className="flex-1">
+              <span className="block text-sm font-semibold">Hide from friends</span>
+              <span className="block text-xs text-muted">Friends won&apos;t see this book on your shelf, your notes on it, or when you start or finish it.</span>
+            </span>
+            <span className={`relative h-[30px] w-[50px] flex-none rounded-full transition-colors ${mine.hidden ? "bg-ink" : "bg-soft"}`}>
+              <span className={`absolute top-[3px] h-6 w-6 rounded-full bg-card shadow-seg transition-[left] ${mine.hidden ? "left-[23px]" : "left-[3px]"}`} />
+            </span>
           </button>
-        </div>
+          <div className="mt-4 text-center">
+            <button type="button" className="linkbtn text-[13px] text-muted" onClick={() => openSheet(<RemoveSheet book={book} />)}>
+              Remove from my shelf
+            </button>
+          </div>
+        </>
       )}
     </>
   );
 }
 
-/** Your page with a slider (prototype .pcard + .trk). */
+/** Your place with a slider (prototype .pcard + .trk), by pages or by percent. */
 function Progress({ entry, readers, onUpdate }: { entry: ShelfEntry; readers: Reader[]; onUpdate: () => void }) {
   const { book } = entry;
-  const { setPage } = useShelf();
+  const { setPage, setPercent, setMode } = useShelf();
   const { toast } = useUi();
   const finishSheet = useFinishSheet();
   const [drag, setDrag] = useState<number | null>(null);
   const rangeRef = useRef<HTMLInputElement>(null);
-  const page = drag ?? entry.current_page;
-  const p = pct(page, book.pages);
+  const byPercent = entry.progress_mode === "percent";
+  const value = drag ?? (byPercent ? Math.round(Number(entry.current_percent)) : entry.current_page);
+  const max = byPercent ? 100 : (book.pages ?? 0);
+  const p = max ? Math.min(100, (value / max) * 100) : 0;
 
   // Save when the finger lifts (the native "change" event), not on every move.
   useEffect(() => {
     const el = rangeRef.current;
     if (!el) return;
     const commit = async () => {
-      const r = await setPage(book, Number(el.value));
+      const v = Number(el.value);
+      const r = byPercent ? await setPercent(book, v) : await setPage(book, v);
       setDrag(null);
       if (r.error) toast(r.error);
       else if (r.finished) finishSheet(book);
     };
     el.addEventListener("change", commit);
     return () => el.removeEventListener("change", commit);
-  }, [book, setPage, toast, finishSheet]);
+  }, [book, byPercent, setPage, setPercent, toast, finishSheet]);
+
+  async function switchMode(mode: "pages" | "percent") {
+    if (mode === entry.progress_mode) return;
+    const { error } = await setMode(book, mode);
+    if (error) toast(error);
+  }
 
   return (
     <div className="mt-4 rounded-[22px] border border-hair bg-card p-[18px] shadow-card">
       <div className="flex items-baseline justify-between">
-        <span className="text-[28px] font-bold tracking-[-0.02em]">p. {page}</span>
+        <span className="text-[28px] font-bold tracking-[-0.02em]">{byPercent ? `${value}%` : `p. ${value}`}</span>
         <span className="flex items-center gap-2.5">
-          {book.pages && <span className="text-[13px] text-muted">of {book.pages}</span>}
+          {!byPercent && book.pages && <span className="text-[13px] text-muted">of {book.pages}</span>}
           <button type="button" className="pill" onClick={onUpdate}>
-            Update page
+            Update
           </button>
         </span>
       </div>
 
-      {book.pages ? (
+      {max ? (
         <>
           <div className="relative mt-1.5 h-[58px]">
             <div className="absolute inset-x-0 bottom-3 h-2 rounded-lg bg-soft" />
             <div className="absolute bottom-3 left-0 h-2 rounded-lg bg-ink" style={{ width: `${p}%` }} />
             {readers
               .filter((r) => r.status === "reading" || r.status === "read")
-              .map((r) => (
-                <span
-                  key={r.person.id}
-                  className="absolute bottom-[26px] -translate-x-1/2"
-                  style={{ left: `${pct(r.status === "read" ? (book.pages ?? 0) : r.current_page, book.pages)}%` }}
-                  title={`${r.person.name || r.person.username} is on p. ${r.current_page}`}
-                >
-                  <Avatar person={r.person} size={26} friend className="border-2 border-card" />
-                </span>
-              ))}
+              .map((r) => {
+                const at = position(r, book.pages);
+                if (at === null) return null;
+                return (
+                  <span
+                    key={r.person.id}
+                    className="absolute bottom-[26px] -translate-x-1/2"
+                    style={{ left: `${Math.min(100, at * 100)}%` }}
+                    title={`${r.person.name || r.person.username} is ${r.progress_mode === "percent" ? `at ${Math.round(r.current_percent)}%` : `on p. ${r.current_page}`}`}
+                  >
+                    <Avatar person={r.person} size={26} friend className="border-2 border-card" />
+                  </span>
+                );
+              })}
             <span
               className="pointer-events-none absolute bottom-1.5 h-5 w-5 -translate-x-1/2 rounded-full border-4 border-card bg-ink shadow-[0_2px_6px_rgba(0,0,0,.3)]"
               style={{ left: `${p}%` }}
@@ -263,18 +300,43 @@ function Progress({ entry, readers, onUpdate }: { entry: ShelfEntry; readers: Re
               ref={rangeRef}
               type="range"
               min={0}
-              max={book.pages}
-              value={page}
-              aria-label="Your page"
+              max={max}
+              value={value}
+              aria-label={byPercent ? "How far you are, in percent" : "Your page"}
               onChange={(e) => setDrag(Number(e.target.value))}
               className="absolute inset-x-0 bottom-0 m-0 h-[34px] w-full touch-none opacity-0"
             />
           </div>
-          <div className="text-xs text-muted">Drag to your page. Friends&apos; notes unlock as you pass them.</div>
+          <div className="text-xs text-muted">
+            Drag to your {byPercent ? "place" : "page"}. Friends&apos; notes unlock as you pass them.
+          </div>
         </>
       ) : (
-        <div className="mt-2 text-xs text-muted">Tap Update page to add how many pages it has.</div>
+        <div className="mt-2 text-xs text-muted">Tap Update to add how many pages it has, or track by percent.</div>
       )}
+
+      <div className="mt-3 flex items-center justify-between gap-3">
+        <span className="text-xs text-muted">Track by</span>
+        <div className="flex rounded-full bg-soft p-[3px]" role="radiogroup" aria-label="Track by">
+          {(
+            [
+              ["pages", "Pages"],
+              ["percent", "Percent"],
+            ] as const
+          ).map(([m, label]) => (
+            <button
+              key={m}
+              type="button"
+              role="radio"
+              aria-checked={entry.progress_mode === m}
+              onClick={() => switchMode(m)}
+              className={`rounded-full px-3 py-1.5 text-xs font-medium ${entry.progress_mode === m ? "bg-card text-ink shadow-seg" : "text-muted"}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
@@ -370,6 +432,7 @@ function NotesList({
   onLike,
   onReply,
   onShare,
+  onMore,
 }: {
   notes: Note[] | null;
   entry: ShelfEntry | undefined;
@@ -377,20 +440,38 @@ function NotesList({
   onLike: (n: Note) => void;
   onReply: (n: Note) => void;
   onShare: (n: Note) => void;
+  onMore: (n: Note) => void;
 }) {
   if (!notes) return <div className="h-32 rounded-[24px] bg-soft" aria-hidden="true" />;
   if (!notes.length) return <Empty>No notes yet. Leave the first one.</Empty>;
   const showMarker = entry?.status === "reading";
-  const markerAt = showMarker ? notes.findIndex((n) => n.page > entry.current_page) : -1;
+  const pages = entry?.book.pages ?? null;
+  const mine = entry ? position(entry, pages) : null;
+  const markerAt = showMarker
+    ? notes.findIndex((n) => {
+        const at = pointPosition(n.page, n.percent, pages);
+        return at !== null && mine !== null ? at > mine : (n.page ?? 0) > (entry?.current_page ?? 0);
+      })
+    : -1;
   const marker = (
     <div key="here" className="mt-1.5 mb-5 flex justify-center">
-      <span className="rounded-full bg-ink px-3.5 py-[7px] text-xs font-semibold text-inv">You&apos;re on p. {entry?.current_page}</span>
+      <span className="rounded-full bg-ink px-3.5 py-[7px] text-xs font-semibold text-inv">
+        {entry?.progress_mode === "percent" ? `You're at ${Math.round(Number(entry.current_percent))}%` : `You're on p. ${entry?.current_page}`}
+      </span>
     </div>
   );
   const out: React.ReactNode[] = [];
   notes.forEach((n, i) => {
     if (i === markerAt) out.push(marker);
-    out.push(<NoteCard key={n.id} note={n} revealing={revealing.has(n.id)} onLike={onLike} onReply={onReply} onShare={onShare} className="mb-3.5" />);
+    out.push(<NoteCard key={n.id} note={n} revealing={revealing.has(n.id)}
+        onLike={onLike}
+        onReply={onReply}
+        onShare={onShare}
+        onMore={onMore}
+        pages={pages}
+        mode={entry?.progress_mode}
+        className="mb-3.5"
+      />);
   });
   if (showMarker && markerAt === -1) out.push(marker);
   return <div>{out}</div>;

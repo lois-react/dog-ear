@@ -8,6 +8,7 @@ import { useFriends } from "./friends-provider";
 import { useProfile } from "./profile-provider";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { ago, clock, fakeWave, type Note } from "@/lib/notes";
+import { pointLabel } from "@/lib/books";
 
 type Props = {
   note: Note;
@@ -18,16 +19,22 @@ type Props = {
   onLike?: (note: Note) => void;
   onReply?: (note: Note) => void;
   onShare?: (note: Note) => void;
+  /** The book's page count and how the reader tracks it, to show places in their units. */
+  pages?: number | null;
+  mode?: "pages" | "percent";
+  /** "More" menu: report, block. Shown on other people's notes. */
+  onMore?: (note: Note) => void;
   className?: string;
   style?: React.CSSProperties;
 };
 
 /** A note card (prototype noteCard): who, page, the note itself, likes and replies. */
-export function NoteCard({ note, showBook, revealing, onLike, onReply, onShare, className = "", style }: Props) {
+export function NoteCard({ note, showBook, revealing, onLike, onReply, onShare, pages, mode = "pages", onMore, className = "", style }: Props) {
   const { person } = useFriends();
   const { profile } = useProfile();
   const author = person(note.user_id);
   const mine = note.user_id === profile?.id;
+  const where = pointLabel(note.page, note.percent, pages ?? note.book_pages ?? null, mode);
 
   return (
     <div
@@ -46,7 +53,7 @@ export function NoteCard({ note, showBook, revealing, onLike, onReply, onShare, 
             <Cover book={{ title: note.book_title ?? "", author: "", cover_url: note.book_cover ?? null }} className="w-7" style={{ borderRadius: 3, boxShadow: "none", padding: 2 }} />
           </span>
         )}
-        <span className={`rounded-full bg-soft px-2.5 py-1 text-xs font-semibold whitespace-nowrap ${showBook ? "ml-2" : "ml-auto"}`}>p. {note.page}</span>
+        <span className={`rounded-full bg-soft px-2.5 py-1 text-xs font-semibold whitespace-nowrap ${showBook ? "ml-2" : "ml-auto"}`}>{where}</span>
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col justify-center gap-2.5 pt-3 pb-2">
@@ -55,7 +62,7 @@ export function NoteCard({ note, showBook, revealing, onLike, onReply, onShare, 
             <div className="lock-blur">{revealing ? <Body note={note} /> : <Placeholder kind={note.kind} />}</div>
             <span className="lock-chip absolute top-1/2 left-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center gap-2 rounded-full bg-ink px-4 py-2.5 text-[13px] font-medium whitespace-nowrap text-inv shadow-[0_10px_20px_-10px_rgba(0,0,0,.5)]">
               <IconLock className="h-3.5 w-3.5" />
-              {revealing ? "Unlocked" : `Reach p. ${note.page} to read`}
+              {revealing ? "Unlocked" : `Reach ${where} to read`}
             </span>
           </div>
         ) : (
@@ -79,6 +86,11 @@ export function NoteCard({ note, showBook, revealing, onLike, onReply, onShare, 
             </FootButton>
           )}
           <span className="ml-auto">{showBook ? ago(note.created_at) : ""}</span>
+          {!mine && onMore && (
+            <FootButton label="More" onClick={() => onMore(note)}>
+              <span className="px-1 text-base leading-none tracking-[1px]">•••</span>
+            </FootButton>
+          )}
         </div>
       )}
     </div>

@@ -20,7 +20,7 @@ export async function toggleLike(note: Note): Promise<Note> {
  * friend's note goes from locked to open it plays the unlock animation and
  * shows "N notes unlocked" (prototype animateUnlocks).
  */
-export function useBookNotes(bookId: string, myPage: number | undefined, myStatus: string | undefined) {
+export function useBookNotes(bookId: string, myPlace: string | undefined, myStatus: string | undefined) {
   const supabase = supabaseBrowser();
   const { toast } = useUi();
   const [notes, setNotes] = useState<Note[] | null>(null);
@@ -45,7 +45,7 @@ export function useBookNotes(bookId: string, myPage: number | undefined, myStatu
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- loading from the server
     load();
-  }, [load, myPage, myStatus]);
+  }, [load, myPlace, myStatus]);
 
   const like = useCallback(async (note: Note) => {
     const updated = await toggleLike(note);

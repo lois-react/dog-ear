@@ -7,7 +7,7 @@ import { FormError } from "./form";
 import { IconSearch } from "./icons";
 import { useShelf } from "./shelf-provider";
 import { useUi } from "./ui";
-import { GENRES, STATUS_LABEL, searchBooks, type Book, type Found } from "@/lib/books";
+import { GENRES, STATUS_LABEL, searchBooks, type Book, type Found, type ShelfEntry } from "@/lib/books";
 import { shrinkCover } from "@/lib/image";
 import { useFinishSheet } from "./taste-sheets";
 
@@ -257,20 +257,30 @@ export function AddBookSheet({ title: initialTitle = "" }: { title?: string }) {
 
 /* ---------- Update your page (prototype logSheet) ---------- */
 
-export function UpdatePageSheet({ book, page }: { book: Book; page: number }) {
-  const { setPage, setPages } = useShelf();
+export function UpdatePageSheet({ book, entry }: { book: Book; entry: ShelfEntry }) {
+  const { setPage, setPages, setPercent } = useShelf();
   const finishSheet = useFinishSheet();
   const { closeSheet, toast } = useUi();
-  const [value, setValue] = useState(String(page));
+  const byPercent = entry.progress_mode === "percent";
+  const [value, setValue] = useState(String(byPercent ? Math.round(Number(entry.current_percent)) : entry.current_page));
   const [total, setTotal] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const max = book.pages ?? (Math.round(Number(total)) || 20000);
+  const max = byPercent ? 100 : (book.pages ?? (Math.round(Number(total)) || 20000));
   const n = Math.max(0, Math.min(max, Math.round(Number(value) || 0)));
 
   async function save() {
     setSaving(true);
     setError(null);
+    if (byPercent) {
+      const r = await setPercent(book, n);
+      setSaving(false);
+      if (r.error) return setError(r.error);
+      closeSheet();
+      if (r.finished) finishSheet(book);
+      else toast("Progress updated");
+      return;
+    }
     let b = book;
     if (!book.pages) {
       const t = Math.round(Number(total));
@@ -293,7 +303,7 @@ export function UpdatePageSheet({ book, page }: { book: Book; page: number }) {
       <div className="flex items-center gap-3.5">
         <Cover book={book} className="w-12 flex-none" />
         <div className="min-w-0">
-          <h3 className="text-xl">Update your page</h3>
+          <h3 className="text-xl">{byPercent ? "Update your progress" : "Update your page"}</h3>
           <div className="truncate text-[13px] text-muted">
             {book.title}
             {book.pages ? `, ${book.pages} pages` : ""}
@@ -302,26 +312,26 @@ export function UpdatePageSheet({ book, page }: { book: Book; page: number }) {
       </div>
 
       <div className="mt-[18px] flex items-center justify-center gap-[18px]">
-        <Step label="One page back" onClick={() => setValue(String(Math.max(0, n - 1)))}>
+        <Step label={byPercent ? "One percent back" : "One page back"} onClick={() => setValue(String(Math.max(0, n - 1)))}>
           −
         </Step>
         <input
           type="number"
           inputMode="numeric"
-          aria-label="Page"
+          aria-label={byPercent ? "Percent" : "Page"}
           min={0}
           max={max}
           value={value}
           onChange={(e) => setValue(e.target.value)}
           className="w-[130px] border-0 bg-transparent p-0 text-center text-[42px] font-bold tracking-[-0.02em] outline-none"
         />
-        <Step label="One page forward" onClick={() => setValue(String(Math.min(max, n + 1)))}>
+        <Step label={byPercent ? "One percent forward" : "One page forward"} onClick={() => setValue(String(Math.min(max, n + 1)))}>
           +
         </Step>
       </div>
 
       <div className="mt-3.5 flex justify-center gap-2">
-        {[5, 10, 25, 50].map((k) => (
+        {(byPercent ? [1, 5, 10, 25] : [5, 10, 25, 50]).map((k) => (
           <button
             key={k}
             type="button"
@@ -329,11 +339,13 @@ export function UpdatePageSheet({ book, page }: { book: Book; page: number }) {
             className="rounded-full border-[1.5px] border-line bg-card px-3.5 py-2 text-[13px] font-semibold"
           >
             +{k}
+            {byPercent ? "%" : ""}
           </button>
         ))}
       </div>
 
-      {!book.pages && (
+      {byPercent && <p className="mt-3 text-center text-xs text-muted">Tracking by percent, for Kindle and ebooks.</p>}
+      {!book.pages && !byPercent && (
         <>
           <label className="field-label" htmlFor="total">
             How many pages does it have?

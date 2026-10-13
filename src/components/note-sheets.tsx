@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Avatar } from "./avatar";
 import { FormError } from "./form";
-import { IconMic, IconStop } from "./icons";
+import { IconLock, IconMic, IconStop } from "./icons";
+import { ReportSheet } from "./safety-sheets";
+import { useShelf } from "./shelf-provider";
 import { Body } from "./note-card";
 import { useFriends } from "./friends-provider";
 import { useProfile } from "./profile-provider";
@@ -11,7 +13,7 @@ import { useUi } from "./ui";
 import { ScanButton } from "./scan-button";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { clock, type Note, type NoteKind } from "@/lib/notes";
-import type { Book } from "@/lib/books";
+import { pointLabel, type Book } from "@/lib/books";
 
 const KINDS: [NoteKind, string][] = [
   ["quote", "Quote"],
@@ -23,19 +25,34 @@ type Recording = { blob: Blob; url: string; duration: number; wave: number[] };
 
 /* ---------- Add a note (prototype noteSheet) ---------- */
 
-export function NoteSheet({ book, page, onSaved }: { book: Book; page: number; onSaved: () => void }) {
+export function NoteSheet({
+  book,
+  page,
+  percent = 0,
+  mode = "pages",
+  onSaved,
+}: {
+  book: Book;
+  page: number;
+  percent?: number;
+  mode?: "pages" | "percent";
+  onSaved: () => void;
+}) {
   const { profile } = useProfile();
   const { closeSheet, toast } = useUi();
   const [kind, setKind] = useState<NoteKind>("quote");
   const [quote, setQuote] = useState("");
   const [text, setText] = useState("");
-  const [notePage, setNotePage] = useState(String(Math.max(1, page)));
+  const byPercent = mode === "percent";
+  const [notePage, setNotePage] = useState(String(byPercent ? Math.max(1, Math.round(percent)) : Math.max(1, page)));
   const [recording, setRecording] = useState<Recording | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   async function save() {
-    const p = Math.max(1, Math.min(book.pages ?? 20000, Math.round(Number(notePage) || 1)));
+    const p = byPercent
+      ? Math.max(0.1, Math.min(100, Number(notePage) || 1))
+      : Math.max(1, Math.min(book.pages ?? 20000, Math.round(Number(notePage) || 1)));
     if (kind === "quote" && !quote.trim()) return setError("Type the line you want to keep.");
     if (kind === "thought" && !text.trim()) return setError("Write your thought first.");
     if (kind === "voice" && !recording) return setError("Record your voice note first.");
@@ -55,7 +72,8 @@ export function NoteSheet({ book, page, onSaved }: { book: Book; page: number; o
     }
     const { error: insErr } = await supabase.from("notes").insert({
       book_id: book.id,
-      page: p,
+      page: byPercent ? null : p,
+      percent: byPercent ? p : null,
       kind,
       quote: kind === "quote" ? quote.trim().slice(0, 2000) : null,
       text: kind !== "voice" ? text.trim().slice(0, 2000) || null : null,
@@ -117,15 +135,15 @@ export function NoteSheet({ book, page, onSaved }: { book: Book; page: number; o
       {kind === "voice" && <Recorder value={recording} onChange={setRecording} />}
 
       <label className="field-label" htmlFor="npage">
-        Page
+        {byPercent ? "Where in the book (%)" : "Page"}
       </label>
       <input
         id="npage"
         className="field"
         type="number"
-        inputMode="numeric"
+        inputMode="decimal"
         min={1}
-        max={book.pages ?? undefined}
+        max={byPercent ? 100 : (book.pages ?? undefined)}
         value={notePage}
         onChange={(e) => setNotePage(e.target.value)}
       />
@@ -231,38 +249,42 @@ function Recorder({ value, onChange }: { value: Recording | null; onChange: (r: 
 
 /* ---------- Replies (prototype replySheet) ---------- */
 
-type Reply = { id: string; user_id: string; text: string; created_at: string };
+type Reply = { id: string; user_id: string; locked: boolean; text: string | null; at_page: number | null; at_percent: number | null; created_at: string };
 
+/**
+ * Replies on a note. Each reply is locked until you reach the place its
+ * writer was at; the server leaves the words out until then.
+ */
 export function ReplySheet({ note, bookTitle, onChanged }: { note: Note; bookTitle: string; onChanged: () => void }) {
   const { person } = useFriends();
   const { profile } = useProfile();
+  const { openSheet } = useUi();
+  const { entry } = useShelf();
   const [replies, setReplies] = useState<Reply[] | null>(null);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const author = person(note.user_id);
+  const mine = entry(note.book_id);
+  const pages = mine?.book.pages ?? note.book_pages ?? null;
+  const mode = mine?.progress_mode ?? "pages";
 
-  useEffect(() => {
+  const load = useCallback(() => {
     supabaseBrowser()
-      .from("replies")
-      .select("id, user_id, text, created_at")
-      .eq("note_id", note.id)
-      .order("created_at")
-      .then(({ data }) => setReplies(data ?? []));
+      .rpc("note_replies", { p_note: note.id })
+      .then(({ data }) => setReplies((data as Reply[]) ?? []));
   }, [note.id]);
+
+  useEffect(() => load(), [load]);
 
   async function send() {
     const t = text.trim();
     if (!t) return;
     setSending(true);
-    const { data, error } = await supabaseBrowser()
-      .from("replies")
-      .insert({ note_id: note.id, text: t.slice(0, 1000) })
-      .select("id, user_id, text, created_at")
-      .single();
+    const { error } = await supabaseBrowser().from("replies").insert({ note_id: note.id, text: t.slice(0, 1000) });
     setSending(false);
-    if (error || !data) return;
-    setReplies((r) => [...(r ?? []), data]);
+    if (error) return;
     setText("");
+    load();
     onChanged();
   }
 
@@ -270,7 +292,7 @@ export function ReplySheet({ note, bookTitle, onChanged }: { note: Note; bookTit
     <>
       <h3 className="text-xl">Replies</h3>
       <div className="text-[13px] text-muted">
-        {note.user_id === profile?.id ? "Your note" : author?.name || "A friend"} on p. {note.page} of {bookTitle}
+        {note.user_id === profile?.id ? "Your note" : author?.name || "A friend"} at {pointLabel(note.page, note.percent, pages, mode)} of {bookTitle}
       </div>
       <div className="mt-3 flex flex-col gap-2.5 rounded-2xl bg-soft px-3.5 py-3 text-sm [&_p]:text-[15px]">
         <Body note={note} />
@@ -284,11 +306,28 @@ export function ReplySheet({ note, bookTitle, onChanged }: { note: Note; bookTit
             <div key={r.id} className={`flex items-start gap-2.5 ${me ? "flex-row-reverse" : ""}`}>
               <Avatar person={who ?? { id: r.user_id, name: "?" }} size={26} friend={!me} />
               <div
-                className={`px-[13px] py-[9px] text-sm shadow-card ${me ? "rounded-[16px_4px_16px_16px] bg-ink text-inv" : "rounded-[4px_16px_16px_16px] bg-card"}`}
+                className={`relative px-[13px] py-[9px] text-sm shadow-card ${me ? "rounded-[16px_4px_16px_16px] bg-ink text-inv" : "rounded-[4px_16px_16px_16px] bg-card"}`}
               >
                 {!me && <b className="mb-px block text-xs font-semibold">{who?.name || "A friend"}</b>}
-                {r.text}
+                {r.locked ? (
+                  <span className="flex items-center gap-1.5 text-[13px] text-muted">
+                    <IconLock className="h-3.5 w-3.5" />
+                    Reach {pointLabel(r.at_page, r.at_percent, pages, mode)} to read
+                  </span>
+                ) : (
+                  r.text
+                )}
               </div>
+              {!me && (
+                <button
+                  type="button"
+                  aria-label="Report or block"
+                  onClick={() => openSheet(<ReportSheet target={{ reply: r }} />)}
+                  className="self-center px-1 text-xs tracking-[1px] text-muted"
+                >
+                  •••
+                </button>
+              )}
             </div>
           );
         })}
@@ -307,6 +346,7 @@ export function ReplySheet({ note, bookTitle, onChanged }: { note: Note; bookTit
           Send
         </button>
       </form>
+      <p className="mt-2 text-xs text-muted">Friends see your reply once they reach where you are now.</p>
     </>
   );
 }

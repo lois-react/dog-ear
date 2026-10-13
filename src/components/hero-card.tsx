@@ -8,14 +8,14 @@ import { UpdatePageSheet } from "./book-sheets";
 import { useUi } from "./ui";
 import { Avatar } from "./avatar";
 import { useFriends } from "./friends-provider";
-import { pct, type ShelfEntry } from "@/lib/books";
+import { progressLabel, progressPct, type ShelfEntry } from "@/lib/books";
 
 /**
  * A "Currently reading" card (prototype .hero): the cover's colours blurred
  * behind, the cover, progress, and an Update page button.
  */
 export function HeroCard({ entry }: { entry: ShelfEntry }) {
-  const { book, current_page: page } = entry;
+  const { book } = entry;
   const router = useRouter();
   const { openSheet } = useUi();
   const readers = useFriends().readers(book.id);
@@ -41,7 +41,7 @@ export function HeroCard({ entry }: { entry: ShelfEntry }) {
         <div className="flex items-end gap-4">
           <Cover book={book} className="w-[92px] flex-none" style={{ boxShadow: "0 18px 30px -14px rgba(0,0,0,.7)" }} />
           <div className="min-w-0">
-            <span className="text-xs opacity-65">{book.pages ? `${pct(page, book.pages)}% read` : "Reading"}</span>
+            <span className="text-xs opacity-65">{book.pages || entry.progress_mode === "percent" ? `${progressPct(entry)}% read` : "Reading"}</span>
             <h3 className="mt-0.5 line-clamp-3 text-[21px] leading-[1.15]">{book.title}</h3>
             <span className="text-[13px] opacity-70">{book.author}</span>
           </div>
@@ -50,8 +50,8 @@ export function HeroCard({ entry }: { entry: ShelfEntry }) {
         <div className="mt-auto pt-4">
           <div className="mb-2 flex items-center justify-between text-[13px]">
             <span>
-              <b className="font-semibold">p. {page}</b>
-              {book.pages ? ` of ${book.pages}` : ""}
+              <b className="font-semibold">{progressLabel(entry, false)}</b>
+              {entry.progress_mode === "pages" && book.pages ? ` of ${book.pages}` : ""}
             </span>
             <span className="flex">
               {readers.slice(0, 4).map((r, i) => (
@@ -60,14 +60,14 @@ export function HeroCard({ entry }: { entry: ShelfEntry }) {
             </span>
           </div>
           <div className="h-1.5 overflow-hidden rounded-md bg-white/20">
-            <i className="block h-full rounded-md bg-white" style={{ width: `${pct(page, book.pages)}%` }} />
+            <i className="block h-full rounded-md bg-white" style={{ width: `${progressPct(entry)}%` }} />
           </div>
           <div className="mt-3.5 flex gap-2">
             <button
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
-                openSheet(<UpdatePageSheet book={book} page={page} />);
+                openSheet(<UpdatePageSheet book={book} entry={entry} />);
               }}
               className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-white px-3.5 py-[9px] text-xs font-semibold whitespace-nowrap text-[#111] shadow-[0_6px_14px_-8px_rgba(0,0,0,.6)]"
             >
@@ -78,7 +78,7 @@ export function HeroCard({ entry }: { entry: ShelfEntry }) {
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
-                focus.start(book, page);
+                focus.start(book, entry);
               }}
               className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-white/16 px-3.5 py-[9px] text-xs font-semibold whitespace-nowrap text-white backdrop-blur-[6px]"
             >

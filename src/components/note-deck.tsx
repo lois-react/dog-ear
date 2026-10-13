@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { NoteCard } from "./note-card";
 import { ReplySheet } from "./note-sheets";
+import { ReportSheet } from "./safety-sheets";
 import { IconBack, IconNext } from "./icons";
 import { Empty } from "./bits";
 import { useShelf } from "./shelf-provider";
@@ -29,7 +30,7 @@ export function NoteDeck({ onShare }: { onShare?: (n: Note) => void }) {
   const [k, setK] = useState(0);
   const [drag, setDrag] = useState<{ dx: number; out?: number } | null>(null);
   const start = useRef<number | null>(null);
-  const pageKey = (shelf ?? []).map((e) => `${e.book.id}:${e.current_page}:${e.status}`).join(",");
+  const pageKey = (shelf ?? []).map((e) => `${e.book.id}:${e.current_page}:${e.current_percent}:${e.status}`).join(",");
 
   useEffect(() => {
     feedNotes(supabaseBrowser()).then((n) => n && setNotes(n));
@@ -112,6 +113,7 @@ export function NoteDeck({ onShare }: { onShare?: (n: Note) => void }) {
                   onLike={like}
                   onReply={(x) => openSheet(<ReplySheet note={x} bookTitle={x.book_title ?? ""} onChanged={reload} />)}
                   onShare={onShare}
+                  onMore={(x) => openSheet(<ReportSheet target={{ note: x }} onDone={reload} />)}
                 />
               </div>
             );

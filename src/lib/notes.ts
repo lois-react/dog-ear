@@ -10,7 +10,9 @@ export type Note = {
   id: string;
   user_id: string;
   book_id: string;
-  page: number;
+  /** Page, or null when the note was written by percent. */
+  page: number | null;
+  percent: number | null;
   kind: NoteKind;
   locked: boolean;
   quote: string | null;
@@ -26,6 +28,7 @@ export type Note = {
   book_title?: string;
   book_author?: string;
   book_cover?: string | null;
+  book_pages?: number | null;
 };
 
 export async function bookNotes(supabase: SupabaseClient, bookId: string): Promise<Note[] | null> {

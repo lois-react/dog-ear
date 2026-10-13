@@ -10,9 +10,9 @@ import { useUi } from "./ui";
 import { useFinishSheet } from "./taste-sheets";
 import { setSound, type Sound } from "@/lib/sounds";
 import { clock } from "@/lib/notes";
-import type { Book } from "@/lib/books";
+import type { Book, ShelfEntry } from "@/lib/books";
 
-type Ctx = { start: (book: Book, page: number) => void };
+type Ctx = { start: (book: Book, entry: ShelfEntry) => void };
 const FocusContext = createContext<Ctx | null>(null);
 
 export function useFocus() {
@@ -21,13 +21,16 @@ export function useFocus() {
   return ctx;
 }
 
-type Run = { book: Book; startPage: number; startedAt: string; since: number; acc: number; running: boolean };
+type Run = { book: Book; byPercent: boolean; startPage: number; startedAt: string; since: number; acc: number; running: boolean };
 
 /** Reading session, full screen (prototype openFocus / focusEnd / focusSave). */
 export function FocusProvider({ children }: { children: ReactNode }) {
   const [run, setRun] = useState<Run | null>(null);
-  const start = useCallback((book: Book, page: number) => {
-    setRun({ book, startPage: page, startedAt: new Date().toISOString(), since: Date.now(), acc: 0, running: true });
+  const start = useCallback((book: Book, entry: ShelfEntry) => {
+    const byPercent = entry.progress_mode === "percent";
+    // startPage holds the starting percent when tracking by percent.
+    const from = byPercent ? Math.round(Number(entry.current_percent)) : entry.current_page;
+    setRun({ book, byPercent, startPage: from, startedAt: new Date().toISOString(), since: Date.now(), acc: 0, running: true });
   }, []);
   return (
     <FocusContext value={{ start }}>
@@ -40,7 +43,7 @@ export function FocusProvider({ children }: { children: ReactNode }) {
 function FocusScreen({ run, setRun, close }: { run: Run; setRun: (r: Run) => void; close: () => void }) {
   const { book } = run;
   const router = useRouter();
-  const { setPage } = useShelf();
+  const { setPage, setPercent } = useShelf();
   const { log } = useStats();
   const { toast } = useUi();
   const finishSheet = useFinishSheet();
@@ -52,6 +55,7 @@ function FocusScreen({ run, setRun, close }: { run: Run; setRun: (r: Run) => voi
   const wake = useRef<WakeLockSentinel | null>(null);
 
   const elapsed = run.acc + (run.running ? (now - run.since) / 1000 : 0);
+  const max = run.byPercent ? 100 : (book.pages ?? 20000);
 
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 250);
@@ -82,21 +86,29 @@ function FocusScreen({ run, setRun, close }: { run: Run; setRun: (r: Run) => voi
     setSound("off");
     setSnd("off");
     // A guess to start from: about 0.8 pages a minute.
-    const est = run.startPage + Math.max(1, Math.round((secs / 60) * 0.8));
-    setPageValue(String(book.pages ? Math.min(book.pages, est) : est));
+    const pagesGuess = Math.max(1, Math.round((secs / 60) * 0.8));
+    if (run.byPercent) {
+      const step = book.pages ? Math.max(1, Math.round((pagesGuess / book.pages) * 100)) : 1;
+      setPageValue(String(Math.min(100, run.startPage + step)));
+    } else {
+      const est = run.startPage + pagesGuess;
+      setPageValue(String(book.pages ? Math.min(book.pages, est) : est));
+    }
     setEnding(true);
   }
 
   async function save() {
-    const p = Math.max(run.startPage, Math.min(book.pages ?? 20000, Math.round(Number(page) || run.startPage)));
+    const p = Math.max(run.startPage, Math.min(max, Math.round(Number(page) || run.startPage)));
     setSaving(true);
+    // Pages read: straight from pages, or worked out from percent when the page count is known.
+    const pagesRead = run.byPercent ? (book.pages ? Math.round(((p - run.startPage) / 100) * book.pages) : 0) : p - run.startPage;
     const ok = await log({
       book_id: book.id,
       minutes: Math.min(720, Math.max(1, Math.round(run.acc / 60))),
-      pages: p - run.startPage,
+      pages: Math.max(0, Math.min(5000, pagesRead)),
       started_at: run.startedAt,
     });
-    const r = await setPage(book, p);
+    const r = run.byPercent ? await setPercent(book, p) : await setPage(book, p);
     setSaving(false);
     if (!ok || r.error) return toast("Couldn't save the session. Try again.");
     close();
@@ -105,7 +117,6 @@ function FocusScreen({ run, setRun, close }: { run: Run; setRun: (r: Run) => voi
     if (r.finished) finishSheet(book);
   }
 
-  const max = book.pages ?? 20000;
   const n = Math.max(run.startPage, Math.min(max, Math.round(Number(page) || run.startPage)));
 
   return (
@@ -134,7 +145,9 @@ function FocusScreen({ run, setRun, close }: { run: Run; setRun: (r: Run) => voi
             <div className="mt-2.5 mb-1 text-[64px] leading-none font-semibold tracking-[-0.03em] tabular-nums" aria-live="off">
               {clock(elapsed)}
             </div>
-            <div className="text-[13px] opacity-70">Started on p. {run.startPage}. Phone down, book up.</div>
+            <div className="text-[13px] opacity-70">
+              Started {run.byPercent ? `at ${run.startPage}%` : `on p. ${run.startPage}`}. Phone down, book up.
+            </div>
             <div className="mt-[22px] flex justify-center gap-2">
               {(
                 [
@@ -167,7 +180,7 @@ function FocusScreen({ run, setRun, close }: { run: Run; setRun: (r: Run) => voi
         ) : (
           <>
             <div className="mt-[18px] text-sm opacity-80">You read for {Math.max(1, Math.round(run.acc / 60))} min</div>
-            <div className="mt-3.5 text-[13px] opacity-70">Which page did you get to?</div>
+            <div className="mt-3.5 text-[13px] opacity-70">{run.byPercent ? "How far did you get (%)?" : "Which page did you get to?"}</div>
             <div className="mt-4 flex items-center gap-4">
               <button type="button" aria-label="One page back" onClick={() => setPageValue(String(Math.max(run.startPage, n - 1)))} className="h-[52px] w-[52px] rounded-full bg-white/16 text-[26px] leading-none">
                 −
