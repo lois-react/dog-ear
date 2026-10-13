@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useProfile } from "@/components/profile-provider";
 import { FormError, NameField, UsernameField } from "@/components/form";
 import { PageTitle } from "@/components/bits";
-import { USERNAME_RE, cleanUsername, type Profile } from "@/lib/profile";
+import { USERNAME_RE, cleanUsername, saveErrorText, type Profile } from "@/lib/profile";
 
 /** First-time step after signing up: pick a name and username. */
 export default function WelcomePage() {
@@ -36,7 +36,7 @@ function WelcomeForm({ profile }: { profile: Profile }) {
     const { error } = await updateProfile({ name: name.trim(), username });
     setSaving(false);
     if (error?.code === "23505") return setError("That username is taken. Try another.");
-    if (error) return setError("Couldn't save. Check your connection and try again.");
+    if (error) return setError(saveErrorText(error));
     router.replace("/");
   }
 

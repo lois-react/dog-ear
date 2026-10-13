@@ -24,6 +24,7 @@ Go to **Authentication**, then:
 - **Emails → Templates:** leave these on Supabase's defaults for now. Supabase only lets you edit them once a custom email service (SMTP) is connected, which is a later decision.
   - Until then, the default email holds a sign-in link only. The app asks for links that work in any browser, so the link works even when it opens in a different app or on a different device from the one that asked for it.
   - `supabase/templates/` holds Dog-ear-styled emails ready for when custom SMTP is set up. They add a code people can type in, so iPhone home-screen users can sign in without leaving the app.
+- **Sign In / Providers → Email:** turn **Confirm email** off. People can then create an account with email and password and start straight away, with no email needed (Supabase's free email service only sends a few per hour).
 - **Sign In / Providers → Google:** optional; see "Google sign-in" below.
 
 ### 3. Vercel
@@ -68,7 +69,7 @@ npx tsc --noEmit && npm run lint && npm run build
 
 | Path | What it is |
 | --- | --- |
-| `src/app/signin` | Sign in / sign up (emailed link, or Google) |
+| `src/app/signin` | Sign in / sign up (email and password, emailed link, or Google) |
 | `src/app/auth/callback` | Where the email link and Google land; saves the session |
 | `src/app/(signed-in)/welcome` | First-time step: name and username |
 | `src/app/(signed-in)/(tabs)` | Home, Discover, Shelf and You, with the tab bar |

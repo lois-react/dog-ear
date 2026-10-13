@@ -8,6 +8,7 @@ import { GoalSheet, ProfileSheet } from "@/components/profile-sheets";
 import { useProfile } from "@/components/profile-provider";
 import { useUi } from "@/components/ui";
 import { applyTheme, THEMES, type Theme } from "@/lib/theme";
+import { saveErrorText } from "@/lib/profile";
 
 export default function YouPage() {
   const { profile, updateProfile, signOut } = useProfile();
@@ -74,7 +75,7 @@ export default function YouPage() {
                 onSave={async (patch) => {
                   const { error } = await updateProfile(patch);
                   if (error?.code === "23505") return "That username is taken. Try another.";
-                  if (error) return "Couldn't save. Check your connection and try again.";
+                  if (error) return saveErrorText(error);
                   closeSheet();
                   toast("Profile saved");
                   return null;

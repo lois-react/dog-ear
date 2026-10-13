@@ -9,10 +9,11 @@ import { FormError } from "@/components/form";
 import { IconLock } from "@/components/icons";
 import { useUi } from "@/components/ui";
 
-type Step = { kind: "email" } | { kind: "sent"; email: string; homeScreenApp: boolean };
+type Step = { kind: "email" } | { kind: "sent"; email: string; homeScreenApp: boolean; confirm?: boolean };
+type Mode = "signin" | "signup";
 
 /**
- * Sign in or sign up in one place: an emailed sign-in link, or Google.
+ * Sign in or sign up in one place: email and password, an emailed link, or Google.
  * The prototype has no sign-in screen, so this one is built only from its
  * parts: the dark hero card, real covers, the locked-note chip, fields and buttons.
  */
@@ -21,6 +22,8 @@ export default function SignInPage() {
   const { toast } = useUi();
   const [step, setStep] = useState<Step>({ kind: "email" });
   const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [mode, setMode] = useState<Mode>("signin");
   const [busy, setBusy] = useState(false);
   const googleOn = useGoogleEnabled();
   const [error, setError] = useState<string | null>(null);
@@ -46,8 +49,50 @@ export default function SignInPage() {
     return true;
   }
 
-  async function sendLink(e: React.FormEvent) {
+  async function withPassword(e: React.FormEvent) {
     e.preventDefault();
+    const clean = email.trim().toLowerCase();
+    if (!/^\S+@\S+\.\S+$/.test(clean)) return setError("Enter your email address.");
+    if (password.length < 6) return setError("Passwords need at least 6 characters.");
+    setBusy(true);
+    setError(null);
+
+    if (mode === "signin") {
+      const { error } = await supabase.auth.signInWithPassword({ email: clean, password });
+      if (!error) return window.location.replace("/");
+      setBusy(false);
+      return setError(
+        error.code === "email_not_confirmed"
+          ? "Confirm your email first: tap the link we sent you."
+          : error.code === "invalid_credentials"
+            ? "Wrong email or password. New here? Choose Create account."
+            : "Couldn't sign in. Try again in a moment.",
+      );
+    }
+
+    const { data, error } = await supabase.auth.signUp({
+      email: clean,
+      password,
+      options: { emailRedirectTo: redirectTo() },
+    });
+    if (!error && data.session) return window.location.replace("/");
+    setBusy(false);
+    if (error) {
+      return setError(
+        error.code === "user_already_exists"
+          ? "There's already an account with this email. Choose Sign in."
+          : error.code === "weak_password"
+            ? "Pick a longer or less common password."
+            : error.status === 429
+              ? "Too many attempts. Wait a few minutes and try again."
+              : "Couldn't create your account. Try again in a moment.",
+      );
+    }
+    // Supabase is set to confirm new emails first.
+    setStep({ kind: "sent", email: clean, homeScreenApp: false, confirm: true });
+  }
+
+  async function sendLink() {
     const clean = email.trim().toLowerCase();
     if (!/^\S+@\S+\.\S+$/.test(clean)) return setError("Enter your email address.");
     if (!(await send(clean))) return;
@@ -78,7 +123,30 @@ export default function SignInPage() {
             <LinkError />
           </Suspense>
 
-          <form onSubmit={sendLink} noValidate>
+          <div className="mt-5 flex rounded-full bg-soft p-1" role="tablist" aria-label="Sign in or create account">
+            {(
+              [
+                ["signin", "Sign in"],
+                ["signup", "Create account"],
+              ] as const
+            ).map(([m, label]) => (
+              <button
+                key={m}
+                type="button"
+                role="tab"
+                aria-selected={mode === m}
+                onClick={() => {
+                  setMode(m);
+                  setError(null);
+                }}
+                className={`flex-1 rounded-full px-1.5 py-[9px] text-[13px] font-medium ${mode === m ? "bg-card text-ink shadow-seg" : "text-muted"}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <form onSubmit={withPassword} noValidate>
             <label className="field-label" htmlFor="email">
               Email
             </label>
@@ -93,15 +161,33 @@ export default function SignInPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
             />
+            <label className="field-label" htmlFor="password">
+              Password
+            </label>
+            <input
+              id="password"
+              className="field"
+              type="password"
+              autoComplete={mode === "signin" ? "current-password" : "new-password"}
+              placeholder={mode === "signin" ? "Your password" : "At least 6 characters"}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
             <FormError message={error} />
             <button type="submit" className="btn mt-4" disabled={busy}>
-              {busy ? "Sending…" : "Email me a sign-in link"}
+              {busy ? "One moment…" : mode === "signin" ? "Sign in" : "Create account"}
             </button>
           </form>
 
+          <div className="mt-1 text-center">
+            <button type="button" className="linkbtn text-muted" disabled={busy} onClick={sendLink}>
+              Email me a sign-in link instead
+            </button>
+          </div>
+
           {googleOn && (
             <>
-              <div className="my-4 flex items-center gap-3 text-xs text-muted">
+              <div className="mb-4 mt-1 flex items-center gap-3 text-xs text-muted">
                 <span className="h-px flex-1 bg-line" />
                 or
                 <span className="h-px flex-1 bg-line" />
@@ -118,16 +204,15 @@ export default function SignInPage() {
             </>
           )}
 
-          <p className="mt-4 text-center text-xs text-muted">
-            New here? {googleOn ? "Either button creates your account." : "The same link creates your account."}
-          </p>
+
         </>
       ) : (
         <>
           <h1 className="mt-6 text-[28px] leading-[1.1] tracking-[-0.025em]">Check your email</h1>
           <p className="mt-1.5 text-[13px] text-muted">
-            We sent a sign-in link to <b className="font-semibold text-ink">{step.email}</b>. Open the email and tap the link
-            to sign in. It can take a minute to arrive, so check your spam folder too.
+            We sent a {step.confirm ? "confirmation" : "sign-in"} link to <b className="font-semibold text-ink">{step.email}</b>.
+            Open the email and tap the link to {step.confirm ? "finish creating your account" : "sign in"}. It can take a minute
+            to arrive, so check your spam folder too.
           </p>
           {step.homeScreenApp && (
             <p className="mt-3 rounded-2xl bg-card px-4 py-3 text-[13px] text-muted">
@@ -136,9 +221,11 @@ export default function SignInPage() {
           )}
 
           <FormError message={error} />
-          <button type="button" className="btn mt-5" disabled={busy} onClick={async () => (await send(step.email)) && toast("Sent again")}>
-            {busy ? "Sending…" : "Send the link again"}
-          </button>
+          {!step.confirm && (
+            <button type="button" className="btn mt-5" disabled={busy} onClick={async () => (await send(step.email)) && toast("Sent again")}>
+              {busy ? "Sending…" : "Send the link again"}
+            </button>
+          )}
 
           <div className="mt-2 text-center">
             <button

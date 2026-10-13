@@ -27,3 +27,13 @@ export function greeting(date = new Date()) {
   const h = date.getHours();
   return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
 }
+
+/**
+ * Message for a failed profile save. A real connection problem gets the
+ * friendly line; anything else shows the database's reason, so a screenshot
+ * is enough to find the cause.
+ */
+export function saveErrorText(error: { code?: string; message: string }) {
+  if (!error.code || /fetch|network/i.test(error.message)) return "Couldn't save. Check your connection and try again.";
+  return `Couldn't save (${error.code}: ${error.message}).`;
+}
