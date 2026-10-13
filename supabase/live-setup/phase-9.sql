@@ -425,6 +425,8 @@ create policy "People remove their own devices"
 create schema if not exists private;
 revoke all on schema private from public, anon, authenticated;
 create table private.settings (key text primary key, value text not null);
+-- No policies: only the database's own functions (which own the table) can read it.
+alter table private.settings enable row level security;
 
 -- Hands each new bell item to /api/push for the person's devices. Does
 -- nothing until push is set up, and never stops the bell item being saved.
