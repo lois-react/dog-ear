@@ -1,8 +1,9 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { supabaseBrowser, supabaseEmailLinkSender } from "@/lib/supabase/client";
+import { SUPABASE_KEY, SUPABASE_URL } from "@/lib/supabase/env";
 import { Cover } from "@/components/cover";
 import { FormError } from "@/components/form";
 import { IconLock } from "@/components/icons";
@@ -21,6 +22,7 @@ export default function SignInPage() {
   const [step, setStep] = useState<Step>({ kind: "email" });
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
+  const googleOn = useGoogleEnabled();
   const [error, setError] = useState<string | null>(null);
 
   const redirectTo = () => `${window.location.origin}/auth/callback`;
@@ -97,22 +99,28 @@ export default function SignInPage() {
             </button>
           </form>
 
-          <div className="my-4 flex items-center gap-3 text-xs text-muted">
-            <span className="h-px flex-1 bg-line" />
-            or
-            <span className="h-px flex-1 bg-line" />
-          </div>
+          {googleOn && (
+            <>
+              <div className="my-4 flex items-center gap-3 text-xs text-muted">
+                <span className="h-px flex-1 bg-line" />
+                or
+                <span className="h-px flex-1 bg-line" />
+              </div>
 
-          <button
-            type="button"
-            onClick={google}
-            className="flex w-full items-center justify-center gap-2.5 rounded-2xl border border-hair bg-card p-[15px] text-[15px] font-semibold shadow-card"
-          >
-            <GoogleMark />
-            Continue with Google
-          </button>
+              <button
+                type="button"
+                onClick={google}
+                className="flex w-full items-center justify-center gap-2.5 rounded-2xl border border-hair bg-card p-[15px] text-[15px] font-semibold shadow-card"
+              >
+                <GoogleMark />
+                Continue with Google
+              </button>
+            </>
+          )}
 
-          <p className="mt-4 text-center text-xs text-muted">New here? Either button creates your account.</p>
+          <p className="mt-4 text-center text-xs text-muted">
+            New here? {googleOn ? "Either button creates your account." : "The same link creates your account."}
+          </p>
         </>
       ) : (
         <>
@@ -201,6 +209,22 @@ function Hero() {
       </div>
     </div>
   );
+}
+
+/**
+ * Shows "Continue with Google" only once Google sign-in is switched on in
+ * Supabase (Authentication > Sign In / Providers). Until then the button would
+ * lead to a bare error page, so it stays hidden.
+ */
+function useGoogleEnabled() {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    fetch(`${SUPABASE_URL}/auth/v1/settings`, { headers: { apikey: SUPABASE_KEY } })
+      .then((r) => r.json())
+      .then((s) => setOn(s?.external?.google === true))
+      .catch(() => {});
+  }, []);
+  return on;
 }
 
 /** Google's "G" mark, required on Google sign-in buttons. */
