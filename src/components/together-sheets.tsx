@@ -11,7 +11,7 @@ import { useShelf } from "./shelf-provider";
 import { useUi } from "./ui";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { STATUS_LABEL, type Book, type Found } from "@/lib/books";
-import { CLUB_MAX, checkpoints, isoDay, shortDate } from "@/lib/together";
+import { BUDDY_MAX, CLUB_MAX, checkpoints, isoDay, shortDate } from "@/lib/together";
 
 /** Tick friends to invite. `skip` are people already in. */
 function FriendPicker({
@@ -180,7 +180,8 @@ export function InviteMoreSheet({
   const { closeSheet, toast } = useUi();
   const [picked, setPicked] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
-  const room = CLUB_MAX - members.length;
+  const cap = kind === "club" ? CLUB_MAX : BUDDY_MAX;
+  const room = cap - members.length;
 
   async function send() {
     setBusy(true);
@@ -199,7 +200,7 @@ export function InviteMoreSheet({
     <>
       <h3 className="text-xl">Invite friends</h3>
       <div className="text-[13px] text-muted">
-        {room > 0 ? `Room for ${room} more (up to ${CLUB_MAX} people).` : `This is full: ${CLUB_MAX} people at most.`}
+        {room > 0 ? `Room for ${room} more (up to ${cap} people).` : `This is full: ${cap} people at most.`}
       </div>
       <div className="mt-4">
         <FriendPicker value={picked} onChange={setPicked} skip={new Set(members)} max={Math.max(0, room)} />

@@ -40,7 +40,8 @@ export type ClubPost = {
   created_at: string | null;
 };
 
-export const CLUB_MAX = 10;
+export const CLUB_MAX = 50;
+export const BUDDY_MAX = 10;
 
 export async function myTogether(supabase: SupabaseClient): Promise<TogetherItem[]> {
   const { data } = await supabase.rpc("my_together");

@@ -67,7 +67,7 @@ Build in phases. Finish and test each phase before starting the next, and show L
    - **"Can't decide?":** picks your next read at random from your Up next pile, with a fun reveal.
 9. **Reading together** (done)
    - **Buddy reads with a schedule:** start one with friends, pick a start date, and the book is split into weekly checkpoints with reminders.
-   - **Small book clubs:** private groups of up to about 10 people, with spoiler-safe discussion per chapter.
+   - **Book clubs:** private groups of up to 50 people (raised from 10 at Lois's request), joined by a friend's invite or a shareable club link, with spoiler-safe discussion per chapter (by chapter or newest first; long posts fold).
    - **Push notifications:** replies, likes, buddy read reminders, a friend finished a book. Works on iPhone (iOS 16.4+) and Android once Dog-ear is added to the home screen. Free (standard web push).
 10. **Show it off** (done)
     - **Shareable shelf link:** a public page per person (for example `/@lois`) with their shelf, current reads and favourite quotes, for their bio. Private profiles show nothing.

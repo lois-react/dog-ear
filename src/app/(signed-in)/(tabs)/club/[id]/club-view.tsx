@@ -28,6 +28,8 @@ export function ClubView() {
   const [book, setBook] = useState<Book | null>(null);
   const [people, setPeople] = useState<Member[]>([]);
   const [posts, setPosts] = useState<ClubPost[] | null>(null);
+  const [order, setOrder] = useState<"chapter" | "newest">("chapter");
+  const [allMembers, setAllMembers] = useState(false);
 
   const load = useCallback(async () => {
     const supabase = supabaseBrowser();
@@ -90,9 +92,32 @@ export function ClubView() {
     openSheet(<ClubPostSheet clubId={id} book={book} where={e ? progressLabel(e, false) : "p. 0"} onDone={load} />);
   }
 
-  // Group the discussion by chapter ("General" first).
-  const groups = new Map<number | null, ClubPost[]>();
-  for (const p of posts ?? []) groups.set(p.chapter, [...(groups.get(p.chapter) ?? []), p]);
+  async function shareLink() {
+    const { data, error } = await supabaseBrowser().rpc("club_invite_link", { p_club: id });
+    if (error || !data) return toast("Couldn't make a link. Try again.");
+    const url = `${window.location.origin}/club/join/${data}`;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: `Join ${club!.name} on Dog-ear`, url });
+      } catch {}
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      toast("Invite link copied");
+    } catch {
+      toast(url);
+    }
+  }
+
+  // Group the discussion by chapter ("General" first), or newest first. Locked
+  // posts have no time on them, so they go last in the newest view.
+  const groups = new Map<number | null | "newest", ClubPost[]>();
+  if (order === "newest") {
+    const open = (posts ?? []).filter((p) => p.created_at).sort((a, b) => b.created_at!.localeCompare(a.created_at!));
+    groups.set("newest", [...open, ...(posts ?? []).filter((p) => !p.created_at)]);
+  } else for (const p of posts ?? []) groups.set(p.chapter, [...(groups.get(p.chapter) ?? []), p]);
+  const shownPeople = allMembers ? people : people.slice(0, 8);
 
   return (
     <>
@@ -100,17 +125,22 @@ export function ClubView() {
 
       <div className="mt-4 flex items-center gap-3">
         <Faces members={joined} />
-        <span className="flex-1 text-[13px] text-muted">
+        <span className="min-w-0 flex-1 truncate text-[13px] text-muted">
           {joined.length} of {CLUB_MAX} {people.length > joined.length ? `· ${people.length - joined.length} invited` : ""}
         </span>
         {me?.joined && people.length < CLUB_MAX && (
-          <button
-            type="button"
-            className="pill"
-            onClick={() => openSheet(<InviteMoreSheet kind="club" id={id} members={people.map((m) => m.user_id)} onDone={load} />)}
-          >
-            Invite
-          </button>
+          <>
+            <button type="button" className="pill" onClick={shareLink}>
+              Share link
+            </button>
+            <button
+              type="button"
+              className="pill"
+              onClick={() => openSheet(<InviteMoreSheet kind="club" id={id} members={people.map((m) => m.user_id)} onDone={load} />)}
+            >
+              Invite
+            </button>
+          </>
         )}
       </div>
 
@@ -150,13 +180,37 @@ export function ClubView() {
 
       {me?.joined && book && (
         <>
-          <Section title="Discussion" note="spoiler-safe" />
+          <Section
+            title="Discussion"
+            note={
+              posts && posts.length > 1 ? (
+                <span className="flex rounded-full bg-soft p-0.5" role="radiogroup" aria-label="Order">
+                  {(["chapter", "newest"] as const).map((o) => (
+                    <button
+                      key={o}
+                      type="button"
+                      role="radio"
+                      aria-checked={order === o}
+                      onClick={() => setOrder(o)}
+                      className={`rounded-full px-2.5 py-1 text-xs font-medium ${order === o ? "bg-card text-ink shadow-seg" : "text-muted"}`}
+                    >
+                      {o === "chapter" ? "By chapter" : "Newest"}
+                    </button>
+                  ))}
+                </span>
+              ) : (
+                "spoiler-safe"
+              )
+            }
+          />
           {posts && !posts.length && <Empty>No posts yet. Start the conversation.</Empty>}
           {[...groups.entries()].map(([chapter, list]) => (
             <div key={chapter ?? "general"} className="mb-4">
-              <div className="mb-2 text-xs font-semibold tracking-[0.04em] text-muted uppercase">
-                {chapter ? `Chapter ${chapter}` : "General"}
-              </div>
+              {chapter !== "newest" && (
+                <div className="mb-2 text-xs font-semibold tracking-[0.04em] text-muted uppercase">
+                  {chapter ? `Chapter ${chapter}` : "General"}
+                </div>
+              )}
               <div className="flex flex-col gap-2.5">
                 {list.map((p) => (
                   <PostCard
@@ -179,7 +233,7 @@ export function ClubView() {
 
       <Section title="Members" />
       <div className="rounded-[22px] border border-hair bg-card px-4 py-1 shadow-card">
-        {people.map((m) => (
+        {shownPeople.map((m) => (
           <div key={m.user_id} className="flex items-center gap-3 border-b border-line py-2.5 last:border-0">
             <Avatar person={personOf(m)} size={30} />
             <span className="flex-1 text-sm font-semibold">
@@ -190,6 +244,14 @@ export function ClubView() {
           </div>
         ))}
       </div>
+
+      {people.length > shownPeople.length && (
+        <div className="mt-2 text-center">
+          <button type="button" className="linkbtn text-[13px]" onClick={() => setAllMembers(true)}>
+            Show all {people.length}
+          </button>
+        </div>
+      )}
 
       {me?.joined && (
         <div className="mt-3 text-center">
@@ -253,7 +315,7 @@ function PostCard({
           </span>
         </div>
       ) : (
-        <p className="m-0 text-[15px] leading-normal whitespace-pre-wrap">{post.text}</p>
+        <PostText text={post.text ?? ""} />
       )}
       {!post.locked && (
         <div className="flex items-center text-xs text-muted">
@@ -264,6 +326,22 @@ function PostCard({
             </button>
           )}
         </div>
+      )}
+    </div>
+  );
+}
+
+/** Long posts start folded, so a busy discussion stays easy to scan. */
+function PostText({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  const long = text.length > 280 || text.split("\n").length > 5;
+  return (
+    <div>
+      <p className={`m-0 text-[15px] leading-normal whitespace-pre-wrap ${long && !open ? "line-clamp-5" : ""}`}>{text}</p>
+      {long && (
+        <button type="button" className="linkbtn mt-1 text-[13px]" onClick={() => setOpen(!open)}>
+          {open ? "Show less" : "Read more"}
+        </button>
       )}
     </div>
   );
