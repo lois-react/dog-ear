@@ -4,7 +4,7 @@ import { SUPABASE_KEY, SUPABASE_URL } from "@/lib/supabase/env";
 
 // Pages anyone can open without signing in.
 // "/u" serves the public shelf pages at /@username.
-const PUBLIC = ["/signin", "/auth", "/api/push", "/u", "/terms", "/privacy"];
+const PUBLIC = ["/signin", "/auth", "/api/push", "/u", "/terms", "/privacy", "/demo"];
 
 /**
  * Runs before every page. Keeps the sign-in session fresh and sends
@@ -50,6 +50,6 @@ function redirect(request: NextRequest, from: NextResponse, to: string) {
 export const config = {
   matcher: [
     // Everything except static files, icons and the PWA files.
-    "/((?!_next/static|_next/image|favicon.ico|icons/|covers/|manifest.webmanifest|sw.js|offline.html|reader/|.*\\.(?:png|jpg|jpeg|svg|webp|ico|woff2?)$).*)",
+    "/((?!_next/static|_next/image|_vercel|favicon.ico|icons/|covers/|manifest.webmanifest|sw.js|offline.html|reader/|.*\\.(?:png|jpg|jpeg|svg|webp|ico|woff2?)$).*)",
   ],
 };

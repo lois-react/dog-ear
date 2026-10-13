@@ -63,6 +63,9 @@ export default function PrivacyPage() {
         phone&apos;s notification service is involved too.
       </p>
 
+      <H>Counting visits</H>
+      <p>We count visits to Dog-ear&apos;s pages to see how it&apos;s used. This uses no cookies and doesn&apos;t identify you.</p>
+
       <H>Removing your data</H>
       <p>
         You can delete your notes, remove books, unfriend and block people at any time in the app. To delete your whole account and

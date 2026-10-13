@@ -182,6 +182,9 @@ export default function SignInPage() {
           <p className="mt-1.5 text-[13px] text-muted">
             Track your books, save the lines you love, and see friends&apos; notes as you reach their page.
           </p>
+          <Link href="/demo" className="pill mt-3 inline-flex self-start">
+            Look around first
+          </Link>
 
           <Suspense fallback={null}>
             <LinkError />

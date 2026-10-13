@@ -80,7 +80,7 @@ Build in phases. Finish and test each phase before starting the next, and show L
     - **Sign in with Google and Apple** alongside email. Google is free. Apple needs a paid Apple Developer account (US$99 a year): ask Lois before setting it up; build Google first.
     - **Invite-only beta:** each person gets a few invite codes (for example 5) to share; sign-up needs a valid code while the beta is on. Enforced on the server (the database refuses sign-ups without a code), with an on/off switch only Lois can see in Settings.
     - **Terms of Service and Privacy Policy** pages, linked from sign-up ("By signing up you agree…") and from Settings. Plain-language drafts for Lois to review; not legal advice.
-13. **Ready to launch: first impressions** (planned, not started)
+13. **Ready to launch: first impressions** (done; sign-ups are counted on the admin page, as Vercel custom events need a paid plan)
     - **Link previews:** Open Graph and Twitter card tags, with a designed 1200x630 preview image (beige, real book covers, headline "Read with friends, without spoilers.") so links look good on WhatsApp, X and Instagram. Public shelf pages (/@username) and club invite links get their own previews.
     - **Guest preview:** a "Look around first" option on the sign-in page that opens a read-only demo like the prototype: sample books with real covers, sample notes and the spoiler lock. Nothing is saved; it ends with a sign-up prompt.
     - **Vercel Web Analytics** (free on the Hobby plan, within its monthly limit) to see visits, plus a "signed up" event so Lois can count sign-ups.
