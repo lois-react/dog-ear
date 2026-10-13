@@ -8,6 +8,8 @@ import { GoalRing } from "@/components/goal-ring";
 import { ReadingStats, RecapButton, SavedLines } from "@/components/reading-stats";
 import { PrivacyCard } from "@/components/safety-sheets";
 import { PushCard } from "@/components/push-card";
+import { PublicLinkCard } from "@/components/public-link-card";
+import { ChallengesCard } from "@/components/challenges-card";
 import { ImportSheet } from "@/components/import-sheet";
 import { ReadingPrefsSheet } from "@/components/prefs";
 import { GoalSheet, ProfileSheet } from "@/components/profile-sheets";
@@ -72,6 +74,7 @@ export default function YouPage() {
 
       <RecapButton />
       <ReadingStats />
+      <ChallengesCard />
 
       <Card className="mt-3 flex items-center gap-3.5">
         <Avatar person={profile} size={52} />
@@ -103,6 +106,7 @@ export default function YouPage() {
       </Card>
 
       <FriendsCard />
+      <PublicLinkCard />
 
       <Card className="mt-3">
         <div className="text-xs text-muted">Appearance</div>

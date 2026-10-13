@@ -178,3 +178,60 @@ export async function recapCard(r: {
   x.fillText("Dog-ear", W - 90, 1830);
   return c;
 }
+
+/** A finished monthly challenge, as a badge for stories. */
+export async function badgeCard(b: { name: string; title: string; month: string; year: number; covers: { title: string; cover: string | null }[] }) {
+  const { c, x } = canvas();
+  await fonts();
+  const shown = b.covers.slice(0, 3);
+  const imgs = await Promise.all(shown.map((s) => loadImg(coverSrc(s.cover))));
+  x.fillStyle = "#EFE9DF";
+  x.fillRect(0, 0, W, H);
+
+  // The badge: an ink disc with a highlight ring, month and year inside.
+  const cx = W / 2;
+  const cy = 560;
+  x.save();
+  x.shadowColor = "rgba(0,0,0,.25)";
+  x.shadowBlur = 60;
+  x.shadowOffsetY = 26;
+  x.beginPath();
+  x.arc(cx, cy, 250, 0, Math.PI * 2);
+  x.fillStyle = "#111";
+  x.fill();
+  x.restore();
+  x.beginPath();
+  x.arc(cx, cy, 214, 0, Math.PI * 2);
+  x.lineWidth = 10;
+  x.strokeStyle = "#E4D7BE";
+  x.stroke();
+  x.textAlign = "center";
+  x.fillStyle = "#E4D7BE";
+  x.font = "600 40px Poppins, sans-serif";
+  x.fillText("CHALLENGE", cx, cy - 70);
+  x.fillStyle = "#FFFDF9";
+  x.font = "700 104px Poppins, sans-serif";
+  x.fillText(b.month.slice(0, 3).toUpperCase(), cx, cy + 40);
+  x.fillStyle = "#E4D7BE";
+  x.font = "600 44px Poppins, sans-serif";
+  x.fillText(String(b.year), cx, cy + 110);
+
+  x.fillStyle = "#6E675C";
+  x.font = "400 36px Poppins, sans-serif";
+  x.fillText(`${b.name} completed`, cx, 930);
+  x.fillStyle = "#111";
+  x.font = "700 72px Poppins, sans-serif";
+  const lines = wrap(x, b.title, 900).slice(0, 3);
+  lines.forEach((l, i) => x.fillText(l, cx, 1030 + i * 88));
+
+  const cw = 240;
+  const ch = 360;
+  const gap = 36;
+  const startX = (W - (shown.length * cw + (shown.length - 1) * gap)) / 2;
+  shown.forEach((s, i) => drawCover(x, imgs[i], startX + i * (cw + gap), 1080 + lines.length * 88, cw, ch, s.title));
+
+  x.fillStyle = "#111";
+  x.font = "600 30px Poppins, sans-serif";
+  x.fillText("Dog-ear", cx, H - 110);
+  return c;
+}

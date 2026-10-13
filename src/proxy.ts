@@ -3,7 +3,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { SUPABASE_KEY, SUPABASE_URL } from "@/lib/supabase/env";
 
 // Pages anyone can open without signing in.
-const PUBLIC = ["/signin", "/auth", "/api/push"];
+// "/u" serves the public shelf pages at /@username.
+const PUBLIC = ["/signin", "/auth", "/api/push", "/u"];
 
 /**
  * Runs before every page. Keeps the sign-in session fresh and sends
@@ -28,7 +29,7 @@ export async function proxy(request: NextRequest) {
   const signedIn = !!data?.claims;
 
   const path = request.nextUrl.pathname;
-  const isPublic = PUBLIC.some((p) => path === p || path.startsWith(p + "/"));
+  const isPublic = path.startsWith("/@") || PUBLIC.some((p) => path === p || path.startsWith(p + "/"));
 
   if (!signedIn && !isPublic) {
     // Remember where they were heading (e.g. a friend's invite link).

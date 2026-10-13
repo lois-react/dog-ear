@@ -69,7 +69,7 @@ Build in phases. Finish and test each phase before starting the next, and show L
    - **Buddy reads with a schedule:** start one with friends, pick a start date, and the book is split into weekly checkpoints with reminders.
    - **Small book clubs:** private groups of up to about 10 people, with spoiler-safe discussion per chapter.
    - **Push notifications:** replies, likes, buddy read reminders, a friend finished a book. Works on iPhone (iOS 16.4+) and Android once Dog-ear is added to the home screen. Free (standard web push).
-10. **Show it off**
+10. **Show it off** (done)
     - **Shareable shelf link:** a public page per person (for example `/@lois`) with their shelf, current reads and favourite quotes, for their bio. Private profiles show nothing.
     - **Monthly reading challenges** (for example "Read an author from somewhere new this month"), suggested from each person's own preferences, with a badge they can share as a 9:16 image.
 

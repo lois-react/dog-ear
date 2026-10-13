@@ -162,11 +162,30 @@ export function PrivacyCard() {
   );
 }
 
-/** Delete one of your own notes, with its likes, replies and voice file. */
+/** Your own note's menu: feature a quote on your public page, or delete the note. */
 export function DeleteNoteSheet({ note, onDone }: { note: { id: string; kind: string; audio_path: string | null }; onDone?: () => void }) {
   const { closeSheet, toast } = useUi();
   const [busy, setBusy] = useState(false);
+  const [featured, setFeatured] = useState<boolean | null>(null);
   const what = note.kind === "quote" ? "quote" : note.kind === "voice" ? "voice note" : "note";
+
+  useEffect(() => {
+    if (note.kind !== "quote") return;
+    supabaseBrowser()
+      .from("notes")
+      .select("featured")
+      .eq("id", note.id)
+      .maybeSingle()
+      .then(({ data }) => setFeatured(data ? !!data.featured : null));
+  }, [note]);
+
+  async function feature() {
+    const next = !featured;
+    const { error } = await supabaseBrowser().from("notes").update({ featured: next }).eq("id", note.id);
+    if (error) return toast(/up to 6/.test(error.message) ? "You can feature up to 6 quotes. Unfeature one first." : "Couldn't save that. Try again.");
+    setFeatured(next);
+    toast(next ? "Shown on your public page" : "Removed from your public page");
+  }
 
   async function del() {
     setBusy(true);
@@ -182,7 +201,21 @@ export function DeleteNoteSheet({ note, onDone }: { note: { id: string; kind: st
 
   return (
     <>
-      <h3 className="text-xl">Delete this {what}?</h3>
+      {featured !== null && (
+        <>
+          <h3 className="text-xl">Your quote</h3>
+          <button type="button" role="switch" aria-checked={featured} onClick={feature} className="mt-3 mb-6 flex w-full items-center gap-3 text-left">
+            <span className="flex-1">
+              <span className="block text-sm font-semibold">Show on my public page</span>
+              <span className="block text-xs text-muted">Up to 6 favourite lines appear on your shareable shelf link.</span>
+            </span>
+            <span className={`relative h-[30px] w-[50px] flex-none rounded-full transition-colors ${featured ? "bg-ink" : "bg-soft"}`}>
+              <span className={`absolute top-[3px] h-6 w-6 rounded-full bg-card shadow-seg transition-[left] ${featured ? "left-[23px]" : "left-[3px]"}`} />
+            </span>
+          </button>
+        </>
+      )}
+      <h3 className={featured !== null ? "text-base" : "text-xl"}>Delete this {what}?</h3>
       <div className="mt-1 text-[13px] text-muted">It will be gone for good, along with its likes and replies.</div>
       <button type="button" className="btn mt-5" disabled={busy} onClick={del}>
         {busy ? "Deleting…" : "Delete"}
