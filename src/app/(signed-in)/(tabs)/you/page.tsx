@@ -5,7 +5,7 @@ import { TopBar } from "@/components/top-bar";
 import { Card, PageTitle } from "@/components/bits";
 import { Avatar } from "@/components/avatar";
 import { GoalRing } from "@/components/goal-ring";
-import { ReadingStats, SavedLines } from "@/components/reading-stats";
+import { ReadingStats, RecapButton, SavedLines } from "@/components/reading-stats";
 import { GoalSheet, ProfileSheet } from "@/components/profile-sheets";
 import { useProfile } from "@/components/profile-provider";
 import { useUi } from "@/components/ui";
@@ -66,6 +66,7 @@ export default function YouPage() {
         </div>
       </div>
 
+      <RecapButton />
       <ReadingStats />
 
       <Card className="mt-3 flex items-center gap-3.5">

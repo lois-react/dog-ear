@@ -7,11 +7,13 @@ import { useProfile } from "./profile-provider";
 import { useUi } from "./ui";
 import { greeting } from "@/lib/profile";
 import { SearchSheet } from "./book-sheets";
+import { ActivitySheet, useUnread } from "./activity";
 
 /** Avatar and greeting on the left, search and activity on the right (prototype .tb). */
 export function TopBar() {
   const { profile } = useProfile();
-  const { toast, openSheet } = useUi();
+  const { openSheet } = useUi();
+  const unread = useUnread();
   if (!profile) return <TopBarSkeleton />;
 
   const first = (profile.name || profile.username || "").split(" ")[0];
@@ -28,8 +30,9 @@ export function TopBar() {
       <IconButton label="Search books" onClick={() => openSheet(<SearchSheet />)}>
         <IconSearch className="h-[19px] w-[19px]" />
       </IconButton>
-      <IconButton label="Activity" onClick={() => toast("Nothing new yet")}>
+      <IconButton label={unread ? `Activity, ${unread} new` : "Activity"} onClick={() => openSheet(<ActivitySheet />)}>
         <IconBell className="h-[19px] w-[19px]" />
+        {unread > 0 && <span className="absolute top-2 right-[9px] h-2 w-2 rounded-full border-2 border-card bg-alert" />}
       </IconButton>
     </header>
   );

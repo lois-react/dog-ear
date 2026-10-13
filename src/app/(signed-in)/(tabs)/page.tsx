@@ -5,6 +5,7 @@ import { TopBar } from "@/components/top-bar";
 import { Empty, Section } from "@/components/bits";
 import { HeroCard } from "@/components/hero-card";
 import { NoteDeck } from "@/components/note-deck";
+import { useShareQuote } from "@/components/share-sheet";
 import { SearchSheet } from "@/components/book-sheets";
 import { IconClock, IconFlame, IconTarget } from "@/components/icons";
 import { useProfile } from "@/components/profile-provider";
@@ -19,6 +20,7 @@ export default function HomePage() {
   const { shelf } = useShelf();
   const { openSheet } = useUi();
   const { sessions } = useStats();
+  const shareQuote = useShareQuote();
   const reading = (shelf ?? []).filter((e) => e.status === "reading");
 
   return (
@@ -47,7 +49,7 @@ export default function HomePage() {
       )}
 
       <Section title="From your friends" note="Swipe through" />
-      <NoteDeck />
+      <NoteDeck onShare={(n) => shareQuote(n)} />
     </>
   );
 }

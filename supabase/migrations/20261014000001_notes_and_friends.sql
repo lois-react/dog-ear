@@ -446,7 +446,7 @@ $$;
 revoke execute on function public.can_hear(text) from public, anon;
 grant execute on function public.can_hear(text) to authenticated;
 
-create policy "Voice notes play for their owner and for friends who reached the page"
+create policy "Voice notes play for owner and friends past the page"
   on storage.objects for select to authenticated
   using (
     bucket_id = 'voice'

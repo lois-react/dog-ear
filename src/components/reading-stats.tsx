@@ -8,6 +8,11 @@ import { Section, Empty } from "./bits";
 import { useStats } from "./stats-provider";
 import { useUi } from "./ui";
 import { toggleLike } from "./use-notes";
+import { ShareSheet, useShareQuote } from "./share-sheet";
+import { Cover } from "./cover";
+import { recapCard } from "@/lib/cards";
+import { useShelf } from "./shelf-provider";
+import { useProfile } from "./profile-provider";
 import { calendar, dayKey, last7, streak } from "@/lib/stats";
 import { savedLines, type Note } from "@/lib/notes";
 import { supabaseBrowser } from "@/lib/supabase/client";
@@ -90,6 +95,7 @@ export function ReadingStats() {
 /** Your own quotes and quotes you liked (prototype "Lines you saved"). */
 export function SavedLines() {
   const { openSheet } = useUi();
+  const shareQuote = useShareQuote();
   const [lines, setLines] = useState<Note[] | null>(null);
   const load = () => savedLines(supabaseBrowser()).then((x) => x && setLines(x));
 
@@ -114,8 +120,62 @@ export function SavedLines() {
           className="mb-3"
           onLike={like}
           onReply={(x) => openSheet(<ReplySheet note={x} bookTitle={x.book_title ?? ""} onChanged={load} />)}
+          onShare={(x) => shareQuote(x)}
         />
       ))}
     </>
+  );
+}
+
+/** "Your reading recap": a shareable card of your books and stats (prototype .recap). */
+export function RecapButton() {
+  const { shelf } = useShelf();
+  const { sessions } = useStats();
+  const { profile } = useProfile();
+  const { openSheet } = useUi();
+  const finished = (shelf ?? [])
+    .filter((e) => e.status === "read")
+    .sort((a, b) => (b.finished_at ?? "").localeCompare(a.finished_at ?? ""));
+
+  function open() {
+    const s = sessions ?? [];
+    openSheet(
+      <ShareSheet
+        title="Your reading recap"
+        filename="dog-ear-recap.png"
+        make={() =>
+          recapCard({
+            name: (profile?.name || profile?.username || "You").split(" ")[0],
+            finished: finished.map((e) => ({ title: e.book.title, cover: e.book.cover_url, rating: e.rating ? Number(e.rating) : null })),
+            pages: finished.reduce((a, e) => a + (e.book.pages ?? 0), 0),
+            minutes: s.reduce((a, x) => a + x.minutes, 0),
+            streak: streak(s),
+          })
+        }
+      />,
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={open}
+      className="mt-3 flex w-full items-center gap-3.5 rounded-[22px] border border-hair bg-card p-3.5 text-left shadow-card"
+    >
+      <span className="relative h-[60px] w-[76px] flex-none">
+        {finished.slice(0, 3).map((e, i) => (
+          <Cover
+            key={e.book.id}
+            book={e.book}
+            className="absolute! top-0 w-[38px]"
+            style={{ left: i * 18, zIndex: i === 1 ? 1 : 0, transform: ["rotate(-8deg)", "none", "rotate(8deg)"][i], padding: 3 }}
+          />
+        ))}
+      </span>
+      <span>
+        <b className="block text-[15px] font-semibold">Your reading recap</b>
+        <span className="text-xs text-muted">A shareable card of your books and stats</span>
+      </span>
+    </button>
   );
 }

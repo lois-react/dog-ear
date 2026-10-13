@@ -6,6 +6,7 @@ import { Cover } from "@/components/cover";
 import { Empty } from "@/components/bits";
 import { IconBack, IconBook, IconPlay, IconPlus } from "@/components/icons";
 import { useFocus } from "@/components/focus";
+import { useShareQuote } from "@/components/share-sheet";
 import { UpdatePageSheet } from "@/components/book-sheets";
 import { useShelf } from "@/components/shelf-provider";
 import { useUi } from "@/components/ui";
@@ -33,6 +34,7 @@ export function BookView() {
   const { readers } = useFriends();
   const focus = useFocus();
   const finishSheet = useFinishSheet();
+  const shareQuote = useShareQuote();
   const [tropes, setTropes] = useState<string[]>([]);
   const loadTropes = useCallback(() => {
     supabaseBrowser()
@@ -185,6 +187,7 @@ export function BookView() {
         revealing={revealing}
         onLike={like}
         onReply={(n) => openSheet(<ReplySheet note={n} bookTitle={book.title} onChanged={reload} />)}
+        onShare={(n) => shareQuote(n, book)}
       />
 
       {mine && (
@@ -366,12 +369,14 @@ function NotesList({
   revealing,
   onLike,
   onReply,
+  onShare,
 }: {
   notes: Note[] | null;
   entry: ShelfEntry | undefined;
   revealing: Set<string>;
   onLike: (n: Note) => void;
   onReply: (n: Note) => void;
+  onShare: (n: Note) => void;
 }) {
   if (!notes) return <div className="h-32 rounded-[24px] bg-soft" aria-hidden="true" />;
   if (!notes.length) return <Empty>No notes yet. Leave the first one.</Empty>;
@@ -385,7 +390,7 @@ function NotesList({
   const out: React.ReactNode[] = [];
   notes.forEach((n, i) => {
     if (i === markerAt) out.push(marker);
-    out.push(<NoteCard key={n.id} note={n} revealing={revealing.has(n.id)} onLike={onLike} onReply={onReply} className="mb-3.5" />);
+    out.push(<NoteCard key={n.id} note={n} revealing={revealing.has(n.id)} onLike={onLike} onReply={onReply} onShare={onShare} className="mb-3.5" />);
   });
   if (showMarker && markerAt === -1) out.push(marker);
   return <div>{out}</div>;
