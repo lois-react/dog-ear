@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Card } from "./bits";
 import { useUi } from "./ui";
@@ -93,6 +94,24 @@ export function BetaSwitchCard() {
   return (
     <Card className="mt-3">
       <div className="text-xs text-muted">Only you can see this</div>
+      <Link href="/you/admin" className="mt-2.5 flex items-center gap-3 border-b border-line pb-3">
+        <span className="flex-1">
+          <span className="block text-sm font-semibold">Admin</span>
+          <span className="block text-xs text-muted">Sign-ups, activity, and reports to review</span>
+        </span>
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          className="h-[18px] w-[18px] flex-none text-muted"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M9 5l7 7-7 7" />
+        </svg>
+      </Link>
       <button
         type="button"
         role="switch"
