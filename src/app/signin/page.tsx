@@ -9,7 +9,14 @@ import { FormError } from "@/components/form";
 import { IconLock } from "@/components/icons";
 import { useUi } from "@/components/ui";
 
-type Step = { kind: "email" } | { kind: "sent"; email: string; homeScreenApp: boolean; confirm?: boolean };
+type Purpose = "signin" | "confirm" | "reset";
+type Step = { kind: "email" } | { kind: "sent"; email: string; homeScreenApp: boolean; purpose: Purpose };
+
+const SENT_TEXT: Record<Purpose, { what: string; then: string }> = {
+  signin: { what: "a sign-in link", then: "sign in" },
+  confirm: { what: "a confirmation link", then: "finish creating your account" },
+  reset: { what: "a password reset link", then: "choose a new password" },
+};
 type Mode = "signin" | "signup";
 
 /**
@@ -96,7 +103,7 @@ export default function SignInPage() {
       );
     }
     // Supabase is set to confirm new emails first.
-    setStep({ kind: "sent", email: clean, homeScreenApp: false, confirm: true });
+    setStep({ kind: "sent", email: clean, homeScreenApp: false, purpose: "confirm" });
   }
 
   async function sendLink() {
@@ -105,7 +112,26 @@ export default function SignInPage() {
     if (!(await send(clean))) return;
     // Opened from the home screen? On iPhone the emailed link opens in Safari instead.
     const homeScreenApp = window.matchMedia("(display-mode: standalone)").matches;
-    setStep({ kind: "sent", email: clean, homeScreenApp });
+    setStep({ kind: "sent", email: clean, homeScreenApp, purpose: "signin" });
+  }
+
+  async function forgotPassword() {
+    const clean = email.trim().toLowerCase();
+    if (!/^\S+@\S+\.\S+$/.test(clean)) return setError("Enter your email above, then tap Forgot password.");
+    setBusy(true);
+    setError(null);
+    // The link lands on /auth/callback, which sees it's a reset and opens /reset-password.
+    const { error } = await supabaseEmailLinkSender().auth.resetPasswordForEmail(clean, { redirectTo: redirectTo() });
+    setBusy(false);
+    if (error) {
+      return setError(
+        error.status === 429
+          ? "Too many emails were sent. Wait a few minutes and try again."
+          : "Couldn't send the reset email. Try again in a moment.",
+      );
+    }
+    const homeScreenApp = window.matchMedia("(display-mode: standalone)").matches;
+    setStep({ kind: "sent", email: clean, homeScreenApp, purpose: "reset" });
   }
 
   async function google() {
@@ -180,6 +206,13 @@ export default function SignInPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
+            {mode === "signin" && (
+              <div className="text-right">
+                <button type="button" className="linkbtn pt-2 pb-0 text-[13px] text-muted" disabled={busy} onClick={forgotPassword}>
+                  Forgot password?
+                </button>
+              </div>
+            )}
             <FormError message={error} />
             <button type="submit" className="btn mt-4" disabled={busy}>
               {busy ? "One moment…" : mode === "signin" ? "Sign in" : "Create account"}
@@ -210,16 +243,13 @@ export default function SignInPage() {
               </button>
             </>
           )}
-
-
         </>
       ) : (
         <>
           <h1 className="mt-6 text-[28px] leading-[1.1] tracking-[-0.025em]">Check your email</h1>
           <p className="mt-1.5 text-[13px] text-muted">
-            We sent a {step.confirm ? "confirmation" : "sign-in"} link to <b className="font-semibold text-ink">{step.email}</b>.
-            Open the email and tap the link to {step.confirm ? "finish creating your account" : "sign in"}. It can take a minute
-            to arrive, so check your spam folder too.
+            We sent {SENT_TEXT[step.purpose].what} to <b className="font-semibold text-ink">{step.email}</b>. Open the email
+            and tap the link to {SENT_TEXT[step.purpose].then}. It can take a minute to arrive, so check your spam folder too.
           </p>
           {step.homeScreenApp && (
             <p className="mt-3 rounded-2xl bg-card px-4 py-3 text-[13px] text-muted">
@@ -228,7 +258,7 @@ export default function SignInPage() {
           )}
 
           <FormError message={error} />
-          {!step.confirm && (
+          {step.purpose === "signin" && (
             <button type="button" className="btn mt-5" disabled={busy} onClick={async () => (await send(step.email)) && toast("Sent again")}>
               {busy ? "Sending…" : "Send the link again"}
             </button>

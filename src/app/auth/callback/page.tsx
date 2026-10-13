@@ -7,7 +7,8 @@ import { supabaseCallbackClient } from "@/lib/supabase/client";
  * Where the sign-in email link and Google sign-in land.
  * - Email links arrive with the session in the part of the address after "#".
  * - Google arrives with "?code=", swapped here for a session.
- * Either way the session is saved and the person goes to Home.
+ * Either way the session is saved and the person goes to Home, or to
+ * "Set a new password" when the link came from Forgot password.
  */
 export default function AuthCallbackPage() {
   useEffect(() => {
@@ -16,6 +17,7 @@ export default function AuthCallbackPage() {
       const query = new URLSearchParams(window.location.search);
       const hash = new URLSearchParams(window.location.hash.slice(1));
       let ok = false;
+      const isReset = hash.get("type") === "recovery";
 
       if (hash.get("access_token") && hash.get("refresh_token")) {
         const { error } = await supabase.auth.setSession({
@@ -30,7 +32,7 @@ export default function AuthCallbackPage() {
 
       // Never leave sign-in details sitting in the address bar or history.
       window.history.replaceState(null, "", "/auth/callback");
-      window.location.replace(ok ? "/" : "/signin?error=link");
+      window.location.replace(!ok ? "/signin?error=link" : isReset ? "/reset-password" : "/");
     })();
   }, []);
 

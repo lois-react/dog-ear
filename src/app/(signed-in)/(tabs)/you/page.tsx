@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { TopBar } from "@/components/top-bar";
 import { Card, PageTitle } from "@/components/bits";
 import { Avatar } from "@/components/avatar";
@@ -109,7 +110,10 @@ export default function YouPage() {
         </div>
       </Card>
 
-      <div className="mt-4 text-center">
+      <div className="mt-4 flex justify-center gap-6">
+        <Link href="/reset-password" className="linkbtn text-muted">
+          Change password
+        </Link>
         <button type="button" className="linkbtn text-muted" onClick={signOut}>
           Sign out
         </button>

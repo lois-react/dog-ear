@@ -246,8 +246,12 @@ otp_expiry = 3600
 
 # Uncomment to customize email template
 [auth.email.template.magic_link]
-subject = "Your Dog-ear sign-in code"
+subject = "Your Dog-ear sign-in link"
 content_path = "./supabase/templates/magic_link.html"
+
+[auth.email.template.recovery]
+subject = "Reset your Dog-ear password"
+content_path = "./supabase/templates/recovery.html"
 
 [auth.email.template.confirmation]
 subject = "Welcome to Dog-ear"
