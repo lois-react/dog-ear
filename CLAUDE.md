@@ -50,12 +50,31 @@ When the user's page moves past a locked note (via the page slider, the Update p
 
 Build in phases. Finish and test each phase before starting the next, and show Lois what changed at the end of each one. Push to GitHub (`lois-react/dog-ear`) after each phase.
 
-1. **Foundation:** project setup, theme tokens, fonts, light and dark mode, tab bar, top bar (avatar + greeting left, search and bell right), sign in / sign up, profile.
-2. **Books and shelf:** search (Open Library + Google Books fallback), manual add with cover photo, book page with immersive cover header, statuses including DNF, Update page sheet with +5/+10/+25/+50, Shelf with genre chips and frosted pockets.
-3. **Notes and friends:** add quote / thought / voice note, notes list on book page with the "You're on p. X" marker, the spoiler rule, friends (invite by link and username), friends' notes swipe deck on Home, likes, replies, Read together invites.
-4. **Habits and stats:** reading session timer with rain / fireplace / silence sounds, streak, yearly goal ring, last-7-days stats, 12-week reading calendar, You tab, Appearance setting.
-5. **Discovery and taste:** half-star ratings, vibe check (swoon, spice, laughs, tears), finish-a-book sheet, tropes, Discover tab with moods, tropes and "Your friends loved".
-6. **Sharing and extras:** 9:16 quote cards and reading recap images for Instagram stories, activity bell, scan a quote from a photo (start with free on-device OCR via Tesseract.js; only switch to a paid AI API if Lois approves).
+1. **Foundation** (done): project setup, theme tokens, fonts, light and dark mode, tab bar, top bar (avatar + greeting left, search and bell right), sign in / sign up, profile.
+2. **Books and shelf** (done): search (Open Library + Google Books fallback), manual add with cover photo, book page with immersive cover header, statuses including DNF, Update page sheet with +5/+10/+25/+50, Shelf with genre chips and frosted pockets. Better coverage of Nigerian titles is still to revisit.
+3. **Notes and friends** (done): add quote / thought / voice note, notes list on book page with the "You're on p. X" marker, the spoiler rule, friends (invite by link and username), friends' notes swipe deck on Home, likes, replies, Read together invites.
+4. **Habits and stats** (done): reading session timer with rain / fireplace / silence sounds, streak, yearly goal ring, last-7-days stats, 12-week reading calendar, You tab, Appearance setting.
+5. **Discovery and taste** (done): half-star ratings, vibe check (swoon, spice, laughs, tears), finish-a-book sheet, tropes, Discover tab with moods, tropes and "Your friends loved".
+6. **Sharing and extras:** 9:16 quote cards and reading recap images for Instagram stories, activity bell, scan a quote from a photo (built early: free on-device OCR via Tesseract.js; only switch to a paid AI API if Lois approves).
+7. **Before launch: trust and safety**
+   - **Spoiler-safe replies:** a reply is locked for a viewer until they reach the page the replier was on when they wrote it. Enforced on the server, like notes.
+   - **Track by percent as well as pages** (Kindle and ebooks). The spoiler rule must work with both: a note's position is compared as a share of the book.
+   - **Privacy and safety:** private profile option, hide a specific book from friends, block a user, report a note or reply.
+   - **Import from Goodreads and StoryGraph:** upload either app's CSV export to bring in books, statuses, ratings and dates read.
+8. **Before launch: first-run setup**
+   - New people pick 3 favourite books, favourite tropes, and what they like to read (for example authors from particular places, genres). Discover uses these from day one.
+   - **Spotlight by preference:** Discover's spotlight follows each person's own choices. If someone picks African authors, they get an African authors spotlight; if they pick something else, they get that. Never force one focus on everyone.
+   - **"Can't decide?":** picks your next read at random from your Up next pile, with a fun reveal.
+9. **Reading together**
+   - **Buddy reads with a schedule:** start one with friends, pick a start date, and the book is split into weekly checkpoints with reminders.
+   - **Small book clubs:** private groups of up to about 10 people, with spoiler-safe discussion per chapter.
+   - **Push notifications:** replies, likes, buddy read reminders, a friend finished a book. Works on iPhone (iOS 16.4+) and Android once Dog-ear is added to the home screen. Free (standard web push).
+10. **Show it off and local touches**
+    - **Shareable shelf link:** a public page per person (for example `/@lois`) with their shelf, current reads and favourite quotes, for their bio. Private profiles show nothing.
+    - **"Where to buy":** links to local bookshops. Prices in naira only where a free source has them (Google Books sometimes lists Nigerian prices). Never invent prices.
+    - **Monthly reading challenges** (for example "Read an author from somewhere new this month"), suggested from each person's own preferences, with a badge they can share as a 9:16 image.
+
+Everything stays on free tiers. Ask Lois before adding anything that costs money. Every new screen follows the look of `design/prototype.html`.
 
 ## Working style
 
