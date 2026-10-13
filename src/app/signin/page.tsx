@@ -80,12 +80,19 @@ export default function SignInPage() {
     if (error) {
       return setError(
         error.code === "user_already_exists"
-          ? "There's already an account with this email. Choose Sign in."
+          ? "There's already an account with this email. Choose Sign in, or use Email me a sign-in link instead if you never set a password."
           : error.code === "weak_password"
             ? "Pick a longer or less common password."
             : error.status === 429
               ? "Too many attempts. Wait a few minutes and try again."
               : "Couldn't create your account. Try again in a moment.",
+      );
+    }
+    // With "Confirm email" on, Supabase answers an existing address with a
+    // look-alike success (no identities) and sends nothing.
+    if (data.user && data.user.identities?.length === 0) {
+      return setError(
+        "There's already an account with this email. Choose Sign in, or use Email me a sign-in link instead if you never set a password.",
       );
     }
     // Supabase is set to confirm new emails first.
