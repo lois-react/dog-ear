@@ -6,6 +6,7 @@ import { Card } from "@/components/bits";
 import { PrivacyCard } from "@/components/safety-sheets";
 import { PushCard } from "@/components/push-card";
 import { PublicLinkCard } from "@/components/public-link-card";
+import { BetaSwitchCard } from "@/components/invite-codes";
 import { ImportSheet } from "@/components/import-sheet";
 import { ReadingPrefsSheet } from "@/components/prefs";
 import { EbooksSheet } from "@/components/ebook-sheets";
@@ -51,6 +52,7 @@ export default function SettingsPage() {
         </div>
       </Card>
 
+      <BetaSwitchCard />
       <PushCard />
       <PrivacyCard />
       <PublicLinkCard />
@@ -71,6 +73,11 @@ export default function SettingsPage() {
           sub="Bring your shelf, ratings and finished dates with you"
           onClick={() => openSheet(<ImportSheet />)}
         />
+      </div>
+
+      <div className="mt-3 overflow-hidden rounded-[22px] border border-hair bg-card shadow-card">
+        <LinkRow href="/terms" title="Terms of Service" />
+        <LinkRow href="/privacy" title="Privacy Policy" />
       </div>
 
       <div className="mt-5 flex justify-center gap-6">
@@ -109,5 +116,25 @@ function SheetRow({ title, sub, onClick }: { title: string; sub: ReactNode; onCl
         <path d="M9 5l7 7-7 7" />
       </svg>
     </button>
+  );
+}
+
+function LinkRow({ href, title }: { href: string; title: string }) {
+  return (
+    <Link href={href} className="flex items-center gap-3 border-b border-line px-4 py-3.5 last:border-0">
+      <b className="flex-1 text-[15px] font-semibold">{title}</b>
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 24 24"
+        className="h-[18px] w-[18px] flex-none text-muted"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M9 5l7 7-7 7" />
+      </svg>
+    </Link>
   );
 }

@@ -15,6 +15,7 @@ import { streak } from "@/lib/stats";
 import { useShelf } from "@/components/shelf-provider";
 import { useFriends } from "@/components/friends-provider";
 import { AddFriendsSheet, FriendSheet, PersonRow } from "@/components/friends-sheets";
+import { InviteCodesCard } from "@/components/invite-codes";
 
 /** You: your profile, the way into your goals and settings, friends and saved lines. */
 export default function YouPage() {
@@ -69,6 +70,7 @@ export default function YouPage() {
       </div>
 
       <FriendsCard />
+      <InviteCodesCard />
       <SavedLines />
     </>
   );

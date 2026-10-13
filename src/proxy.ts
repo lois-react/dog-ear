@@ -4,7 +4,7 @@ import { SUPABASE_KEY, SUPABASE_URL } from "@/lib/supabase/env";
 
 // Pages anyone can open without signing in.
 // "/u" serves the public shelf pages at /@username.
-const PUBLIC = ["/signin", "/auth", "/api/push", "/u"];
+const PUBLIC = ["/signin", "/auth", "/api/push", "/u", "/terms", "/privacy"];
 
 /**
  * Runs before every page. Keeps the sign-in session fresh and sends

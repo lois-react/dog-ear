@@ -1,11 +1,12 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { supabaseBrowser, supabaseEmailLinkSender } from "@/lib/supabase/client";
 import { SUPABASE_KEY, SUPABASE_URL } from "@/lib/supabase/env";
 import { Cover } from "@/components/cover";
-import { FormError } from "@/components/form";
+import { FormError, PASSWORD_MIN, PasswordField, passwordOk } from "@/components/form";
 import { IconLock } from "@/components/icons";
 import { Logo } from "@/components/logo";
 import { useUi } from "@/components/ui";
@@ -34,6 +35,8 @@ export default function SignInPage() {
   const [mode, setMode] = useState<Mode>("signin");
   const [busy, setBusy] = useState(false);
   const googleOn = useGoogleEnabled();
+  const beta = useBetaStatus();
+  const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   const redirectTo = () => `${window.location.origin}/auth/callback`;
@@ -43,27 +46,48 @@ export default function SignInPage() {
     setError(null);
     const { error } = await supabaseEmailLinkSender().auth.signInWithOtp({
       email: address,
-      options: { emailRedirectTo: redirectTo(), shouldCreateUser: true },
+      options: { emailRedirectTo: redirectTo(), shouldCreateUser: true, data: { invite_code: cleanCode(code) } },
     });
     setBusy(false);
     if (error) {
       setError(
-        error.status === 429
-          ? "Too many sign-in emails were sent. Wait a few minutes and try again."
-          : "Couldn't send the email. Check the address and try again.",
+        isBetaRefusal(error.message)
+          ? mode === "signup"
+            ? "That invite code isn't valid or has been used. Check it, or ask a friend for another."
+            : "There's no account with this email yet. Choose Create account and use an invite code from a friend."
+          : error.status === 429
+            ? "Too many sign-in emails were sent. Wait a few minutes and try again."
+            : "Couldn't send the email. Check the address and try again.",
       );
       return false;
     }
     return true;
   }
 
+  /** While the beta is on, check the invite code before trying to sign up. */
+  async function codeProblem() {
+    if (!beta) return null;
+    const c = cleanCode(code);
+    if (c.length !== 8) return "Enter your 8-character invite code. Ask a friend on Dog-ear for one.";
+    const { data } = await supabase.rpc("check_invite_code", { p_code: c });
+    return data ? null : "That invite code isn't valid or has been used. Check it, or ask a friend for another.";
+  }
+
   async function withPassword(e: React.FormEvent) {
     e.preventDefault();
     const clean = email.trim().toLowerCase();
     if (!/^\S+@\S+\.\S+$/.test(clean)) return setError("Enter your email address.");
-    if (password.length < 6) return setError("Passwords need at least 6 characters.");
+    if (mode === "signin" && !password) return setError("Enter your password.");
+    if (mode === "signup" && !passwordOk(password)) return setError(`Passwords need at least ${PASSWORD_MIN} characters, mixing letters with numbers or symbols.`);
     setBusy(true);
     setError(null);
+    if (mode === "signup") {
+      const problem = await codeProblem();
+      if (problem) {
+        setBusy(false);
+        return setError(problem);
+      }
+    }
 
     if (mode === "signin") {
       const { error } = await supabase.auth.signInWithPassword({ email: clean, password });
@@ -81,7 +105,7 @@ export default function SignInPage() {
     const { data, error } = await supabase.auth.signUp({
       email: clean,
       password,
-      options: { emailRedirectTo: redirectTo() },
+      options: { emailRedirectTo: redirectTo(), data: { invite_code: cleanCode(code) } },
     });
     if (!error && data.session) return window.location.replace("/");
     setBusy(false);
@@ -91,7 +115,9 @@ export default function SignInPage() {
           ? "There's already an account with this email. Choose Sign in, or use Email me a sign-in link instead if you never set a password."
           : error.code === "weak_password"
             ? "Pick a longer or less common password."
-            : error.status === 429
+            : isBetaRefusal(error.message)
+              ? "That invite code isn't valid or has been used. Check it, or ask a friend for another."
+              : error.status === 429
               ? "Too many attempts. Wait a few minutes and try again."
               : "Couldn't create your account. Try again in a moment.",
       );
@@ -110,6 +136,10 @@ export default function SignInPage() {
   async function sendLink() {
     const clean = email.trim().toLowerCase();
     if (!/^\S+@\S+\.\S+$/.test(clean)) return setError("Enter your email address.");
+    if (mode === "signup") {
+      const problem = await codeProblem();
+      if (problem) return setError(problem);
+    }
     if (!(await send(clean))) return;
     // Opened from the home screen? On iPhone the emailed link opens in Safari instead.
     const homeScreenApp = window.matchMedia("(display-mode: standalone)").matches;
@@ -156,6 +186,7 @@ export default function SignInPage() {
           <Suspense fallback={null}>
             <LinkError />
             <RememberNext />
+            <InviteFromLink onCode={setCode} onSignup={() => setMode("signup")} />
           </Suspense>
 
           <div className="mt-5 flex rounded-full bg-soft p-1" role="tablist" aria-label="Sign in or create account">
@@ -196,18 +227,36 @@ export default function SignInPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
             />
-            <label className="field-label" htmlFor="password">
-              Password
-            </label>
-            <input
+            <PasswordField
               id="password"
-              className="field"
-              type="password"
-              autoComplete={mode === "signin" ? "current-password" : "new-password"}
-              placeholder={mode === "signin" ? "Your password" : "At least 6 characters"}
+              label="Password"
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={setPassword}
+              autoComplete={mode === "signin" ? "current-password" : "new-password"}
+              placeholder={mode === "signin" ? "Your password" : "Choose a password"}
+              rules={mode === "signup"}
             />
+            {mode === "signup" && beta && (
+              <>
+                <label className="field-label" htmlFor="invite-code">
+                  Invite code
+                </label>
+                <input
+                  id="invite-code"
+                  className="field font-semibold tracking-[0.12em] uppercase"
+                  type="text"
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  maxLength={12}
+                  placeholder="8 letters and numbers"
+                  value={code}
+                  onChange={(e) => setCode(e.target.value.toUpperCase())}
+                />
+                <p className="mt-1.5 text-xs text-muted">Dog-ear is invite-only for now. Ask a friend who&apos;s on it for a code.</p>
+              </>
+            )}
             {mode === "signin" && (
               <div className="text-right">
                 <button type="button" className="linkbtn pt-2 pb-0 text-[13px] text-muted" disabled={busy} onClick={forgotPassword}>
@@ -219,6 +268,19 @@ export default function SignInPage() {
             <button type="submit" className="btn mt-4" disabled={busy}>
               {busy ? "One moment…" : mode === "signin" ? "Sign in" : "Create account"}
             </button>
+            {mode === "signup" && (
+              <p className="mt-2.5 text-center text-xs text-muted">
+                By creating an account you agree to the{" "}
+                <Link href="/terms" className="underline">
+                  Terms
+                </Link>{" "}
+                and{" "}
+                <Link href="/privacy" className="underline">
+                  Privacy Policy
+                </Link>
+                .
+              </p>
+            )}
           </form>
 
           <div className="mt-1 text-center">
@@ -301,6 +363,10 @@ function RememberNext() {
 function LinkError() {
   const failed = useSearchParams().get("error");
   if (!failed) return null;
+  if (failed === "invite")
+    return (
+      <FormError message="Dog-ear is invite-only for now. Choose Create account, enter your email and an invite code from a friend. Once you're in, Continue with Google works too." />
+    );
   return (
     <FormError message="That sign-in link didn't work. Each link works once and expires after an hour. Send yourself a new one below." />
   );
@@ -376,4 +442,30 @@ function GoogleMark() {
       <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
     </svg>
   );
+}
+
+const cleanCode = (c: string) => c.toUpperCase().replace(/[^A-Z0-9]/g, "");
+const isBetaRefusal = (message: string) => /invite-only/i.test(message);
+
+/** A friend's invite link (/signin?code=...) fills in the code and opens Create account. */
+function InviteFromLink({ onCode, onSignup }: { onCode: (c: string) => void; onSignup: () => void }) {
+  const code = useSearchParams().get("code");
+  useEffect(() => {
+    if (!code) return;
+    onCode(cleanCode(code).slice(0, 8));
+    onSignup();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [code]);
+  return null;
+}
+
+/** Whether sign-up needs an invite code right now. */
+function useBetaStatus() {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    supabaseBrowser()
+      .rpc("beta_status")
+      .then(({ data }) => setOn(data === true));
+  }, []);
+  return on;
 }

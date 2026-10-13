@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { PageTitle } from "@/components/bits";
-import { FormError } from "@/components/form";
+import { FormError, PASSWORD_MIN, PasswordField, passwordOk } from "@/components/form";
 import { useUi } from "@/components/ui";
 import { supabaseBrowser } from "@/lib/supabase/client";
 
@@ -21,7 +21,7 @@ export default function ResetPasswordPage() {
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    if (password.length < 6) return setError("Passwords need at least 6 characters.");
+    if (!passwordOk(password)) return setError(`Passwords need at least ${PASSWORD_MIN} characters, mixing letters with numbers or symbols.`);
     if (password !== again) return setError("The two passwords don't match.");
     setSaving(true);
     setError(null);
@@ -44,29 +44,8 @@ export default function ResetPasswordPage() {
     <main className="mx-auto max-w-[460px] px-5 pt-6 pb-10">
       <PageTitle title="Set a new password" sub="You'll use it the next time you sign in." />
       <form onSubmit={save} className="mt-2" noValidate>
-        <label className="field-label" htmlFor="new-password">
-          New password
-        </label>
-        <input
-          id="new-password"
-          className="field"
-          type="password"
-          autoComplete="new-password"
-          placeholder="At least 6 characters"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-        />
-        <label className="field-label" htmlFor="new-password-again">
-          Type it again
-        </label>
-        <input
-          id="new-password-again"
-          className="field"
-          type="password"
-          autoComplete="new-password"
-          value={again}
-          onChange={(e) => setAgain(e.target.value)}
-        />
+        <PasswordField id="new-password" label="New password" value={password} onChange={setPassword} autoComplete="new-password" rules />
+        <PasswordField id="new-password-again" label="Type it again" value={again} onChange={setAgain} autoComplete="new-password" />
         <FormError message={error} />
         <button type="submit" className="btn mt-6" disabled={saving}>
           {saving ? "Saving…" : "Save password"}

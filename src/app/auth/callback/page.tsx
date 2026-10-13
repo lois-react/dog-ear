@@ -18,6 +18,8 @@ export default function AuthCallbackPage() {
       const hash = new URLSearchParams(window.location.hash.slice(1));
       let ok = false;
       const isReset = hash.get("type") === "recovery";
+      // A new Google account while the beta is invite-only: the database said no.
+      const refused = /invite-only/i.test(`${query.get("error_description") ?? ""} ${hash.get("error_description") ?? ""}`);
 
       if (hash.get("access_token") && hash.get("refresh_token")) {
         const { error } = await supabase.auth.setSession({
@@ -32,7 +34,7 @@ export default function AuthCallbackPage() {
 
       // Never leave sign-in details sitting in the address bar or history.
       window.history.replaceState(null, "", "/auth/callback");
-      window.location.replace(!ok ? "/signin?error=link" : isReset ? "/reset-password" : "/");
+      window.location.replace(refused ? "/signin?error=invite" : !ok ? "/signin?error=link" : isReset ? "/reset-password" : "/");
     })();
   }, []);
 

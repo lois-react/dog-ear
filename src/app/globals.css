@@ -405,6 +405,24 @@
     }
   }
 
+  /* Terms and Privacy pages */
+  .legal p,
+  .legal li {
+    font-size: 15px;
+    line-height: 1.6;
+  }
+  .legal ul {
+    margin: 0;
+    padding-left: 1.1em;
+    list-style: disc;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .legal b {
+    font-weight: 600;
+  }
+
   .no-scrollbar {
     scrollbar-width: none;
   }
