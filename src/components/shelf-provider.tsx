@@ -19,7 +19,7 @@ type Ctx = {
   /** Moves your page. Reaching the last page marks the book Finished. */
   setPage: (book: Book, page: number) => Promise<Result & { finished: boolean }>;
   setPages: (book: Book, pages: number) => Promise<Result>;
-  addManual: (b: { title: string; author: string; pages: number | null; genre: string | null; cover: Blob | null }) => Promise<string | null>;
+  addManual: (b: { title: string; author: string; pages: number | null; genre: string | null; cover: Blob | null; status?: Status }) => Promise<string | null>;
   remove: (bookId: string) => Promise<Result>;
   setRating: (book: Book, rating: number | null) => Promise<Result>;
   /** Moves your percent (Kindle and ebooks). 100% marks the book Finished. */
@@ -181,7 +181,7 @@ export function ShelfProvider({ children }: { children: ReactNode }) {
   );
 
   const addManual = useCallback<Ctx["addManual"]>(
-    async ({ title, author, pages, genre, cover }) => {
+    async ({ title, author, pages, genre, cover, status = "want" }) => {
       if (!userId) return null;
       let cover_url: string | null = null;
       if (cover) {
@@ -196,7 +196,7 @@ export function ShelfProvider({ children }: { children: ReactNode }) {
         .select(BOOK_COLUMNS)
         .single();
       if (error || !data) return null;
-      const r = await write(data as Book, { status: "want", current_page: 0 });
+      const r = await write(data as Book, { status, current_page: 0, ...(status === "reading" ? { started_at: new Date().toISOString() } : {}) });
       return r.error ? null : (data.id as string);
     },
     [supabase, userId, write],

@@ -8,6 +8,7 @@ import { IconBack, IconBook, IconPlay, IconPlus } from "@/components/icons";
 import { useFocus } from "@/components/focus";
 import { useShareQuote } from "@/components/share-sheet";
 import { noteMoreSheet } from "@/components/safety-sheets";
+import { ReadHereCard } from "@/components/ebook-sheets";
 import { useProfile } from "@/components/profile-provider";
 import { UpdatePageSheet } from "@/components/book-sheets";
 import { useShelf } from "@/components/shelf-provider";
@@ -181,6 +182,8 @@ export function BookView() {
           onUpdate={() => openSheet(<UpdatePageSheet book={book} entry={mine} />)}
         />
       )}
+
+      <ReadHereCard book={book} />
 
       <Together readers={readers(book.id)} onInvite={() => openSheet(<ReadTogetherSheet book={book} />)} />
       <VibeCard book={book} entry={mine} onEdit={() => openSheet(<FinishSheet book={book} />)} />

@@ -10,6 +10,7 @@ import { useUi } from "./ui";
 import { GENRES, STATUS_LABEL, searchBooks, type Book, type Found, type ShelfEntry } from "@/lib/books";
 import { shrinkCover } from "@/lib/image";
 import { useFinishSheet } from "./taste-sheets";
+import { UploadEbookSheet } from "./ebook-sheets";
 
 /* ---------- Find a book (prototype searchSheet) ---------- */
 
@@ -122,6 +123,11 @@ export function SearchSheet() {
       <button type="button" className="linkbtn" onClick={() => openSheet(<AddBookSheet title={query} />)}>
         Can&apos;t find it? Add it yourself
       </button>
+      <div>
+        <button type="button" className="linkbtn mt-1 text-muted" onClick={() => openSheet(<UploadEbookSheet />)}>
+          Have an ebook file? Read it in Dog-ear
+        </button>
+      </div>
     </>
   );
 }

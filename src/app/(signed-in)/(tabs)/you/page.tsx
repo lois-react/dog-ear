@@ -12,6 +12,7 @@ import { PublicLinkCard } from "@/components/public-link-card";
 import { ChallengesCard } from "@/components/challenges-card";
 import { ImportSheet } from "@/components/import-sheet";
 import { ReadingPrefsSheet } from "@/components/prefs";
+import { EbooksSheet } from "@/components/ebook-sheets";
 import { GoalSheet, ProfileSheet } from "@/components/profile-sheets";
 import { useProfile } from "@/components/profile-provider";
 import { useUi } from "@/components/ui";
@@ -136,6 +137,15 @@ export default function YouPage() {
       >
         <b className="block text-[15px] font-semibold">Reading preferences</b>
         <span className="text-xs text-muted">Favourite books, tropes, genres and spotlights for Discover</span>
+      </button>
+
+      <button
+        type="button"
+        onClick={() => openSheet(<EbooksSheet />)}
+        className="mt-3 w-full rounded-[22px] border border-hair bg-card p-4 text-left shadow-card"
+      >
+        <b className="block text-[15px] font-semibold">Ebooks on this phone</b>
+        <span className="text-xs text-muted">Read your own EPUB and PDF files right in Dog-ear</span>
       </button>
 
       <button

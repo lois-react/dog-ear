@@ -73,6 +73,8 @@ Build in phases. Finish and test each phase before starting the next, and show L
     - **Shareable shelf link:** a public page per person (for example `/@lois`) with their shelf, current reads and favourite quotes, for their bio. Private profiles show nothing.
     - **Monthly reading challenges** (for example "Read an author from somewhere new this month"), suggested from each person's own preferences, with a badge they can share as a 9:16 image.
 
+11. **Read your own books** (done): upload DRM-free EPUB or PDF files and read them in Dog-ear (epub.js and pdf.js, both free). Files stay on the phone that added them (IndexedDB, Lois's choice "option A"); your place, quotes and notes sync as usual, and your place on the server only moves forward. Highlight text to save a quote. Moving files to server storage later (Cloudflare R2 or Supabase) is possible without changing the rest.
+
 Everything stays on free tiers. Ask Lois before adding anything that costs money. Every new screen follows the look of `design/prototype.html`.
 
 ## Working style

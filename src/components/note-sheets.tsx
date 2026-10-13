@@ -30,18 +30,21 @@ export function NoteSheet({
   page,
   percent = 0,
   mode = "pages",
+  initialQuote = "",
   onSaved,
 }: {
   book: Book;
   page: number;
   percent?: number;
   mode?: "pages" | "percent";
+  /** A line highlighted in the reader. */
+  initialQuote?: string;
   onSaved: () => void;
 }) {
   const { profile } = useProfile();
   const { closeSheet, toast } = useUi();
   const [kind, setKind] = useState<NoteKind>("quote");
-  const [quote, setQuote] = useState("");
+  const [quote, setQuote] = useState(initialQuote);
   const [text, setText] = useState("");
   const byPercent = mode === "percent";
   const [notePage, setNotePage] = useState(String(byPercent ? Math.max(1, Math.round(percent)) : Math.max(1, page)));

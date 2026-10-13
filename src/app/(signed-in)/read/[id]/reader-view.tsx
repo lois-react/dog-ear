@@ -1,0 +1,257 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useParams, useRouter } from "next/navigation";
+import { IconX } from "@/components/icons";
+import { NoteSheet } from "@/components/note-sheets";
+import { useProfile } from "@/components/profile-provider";
+import { useShelf } from "@/components/shelf-provider";
+import { useUi } from "@/components/ui";
+import { useFinishSheet } from "@/components/taste-sheets";
+import { EpubView } from "@/components/reader/epub-view";
+import { PdfView } from "@/components/reader/pdf-view";
+import type { ReaderHandlers } from "@/components/reader/reader-bits";
+import { supabaseBrowser } from "@/lib/supabase/client";
+import { position, type Book } from "@/lib/books";
+import { bookNotes } from "@/lib/notes";
+import { getEbook, getPlace, savePlace, type Ebook, type Place } from "@/lib/ebooks";
+
+const SIZES = [90, 100, 112, 125, 140];
+const SIZE_KEY = "dogear-reader-size";
+
+/** Read an ebook stored on this phone. Your place syncs as you go. */
+export function ReaderView() {
+  const { id } = useParams<{ id: string }>();
+  const { profile } = useProfile();
+  const { loadBook, entry, setPage, setPercent, setStatus } = useShelf();
+  const { openSheet, toast } = useUi();
+  const finishSheet = useFinishSheet();
+  const router = useRouter();
+  const [book, setBook] = useState<Book | null>(null);
+  const [file, setFile] = useState<Ebook | null | undefined>(undefined);
+  const [place, setPlace] = useState<Place | null>(null);
+  const [chrome, setChrome] = useState(true);
+  const [ready, setReady] = useState(false);
+  const [share, setShare] = useState<number | null>(null);
+  const [pdfPage, setPdfPage] = useState<{ page: number; pages: number } | null>(null);
+  const [atEnd, setAtEnd] = useState(false);
+  const [picked, setPicked] = useState<{ text: string; clear: () => void } | null>(null);
+  const [size, setSize] = useState(100);
+  const userId = profile?.id;
+
+  useEffect(() => {
+    if (!userId) return;
+    (async () => {
+      const [b, f, p] = await Promise.all([loadBook(id), getEbook(userId, id), getPlace(userId, id)]);
+      setBook(b);
+      setPlace(p ?? null);
+      setFile(f ?? null);
+      try {
+        const s = Number(localStorage.getItem(SIZE_KEY));
+        if (SIZES.includes(s)) setSize(s);
+      } catch {}
+    })();
+  }, [id, userId, loadBook]);
+
+  // Your place on the server only ever moves forward, so flipping back to
+  // re-read a page never re-locks friends' notes.
+  const pending = useRef<number | null>(null);
+  const locked = useRef<Set<string> | null>(null);
+  const sync = useCallback(async () => {
+    const s = pending.current;
+    pending.current = null;
+    if (s === null || !book) return;
+    const e = entry(book.id);
+    const now = e ? position(e, book.pages) : null;
+    if (e?.status === "read" || (now !== null && s <= now + 0.002)) return;
+    const capped = Math.min(s, 0.995); // finishing is your call, from the last page
+    const r =
+      e?.progress_mode !== "percent" && book.pages
+        ? await setPage(book, Math.min(book.pages - 1, Math.round(capped * book.pages)))
+        : await setPercent(book, Math.round(capped * 1000) / 10);
+    if (r.error) return;
+    // Friends' notes you've just reached.
+    const notes = await bookNotes(supabaseBrowser(), book.id);
+    if (!notes) return;
+    const nowLocked = new Set(notes.filter((n) => n.locked).map((n) => n.id));
+    if (locked.current) {
+      const opened = [...locked.current].filter((n) => !nowLocked.has(n)).length;
+      if (opened) toast(opened === 1 ? "You unlocked a friend's note" : `You unlocked ${opened} friends' notes`);
+    }
+    locked.current = nowLocked;
+  }, [book, entry, setPage, setPercent, toast]);
+
+  useEffect(() => {
+    if (!book) return;
+    bookNotes(supabaseBrowser(), book.id).then((notes) => {
+      if (notes && !locked.current) locked.current = new Set(notes.filter((n) => n.locked).map((n) => n.id));
+    });
+    const t = setInterval(sync, 4000);
+    const flush = () => document.visibilityState === "hidden" && sync();
+    document.addEventListener("visibilitychange", flush);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener("visibilitychange", flush);
+      sync();
+    };
+  }, [book, sync]);
+
+  const handlers: ReaderHandlers = {
+    onReady: () => setReady(true),
+    onMove: ({ cfi, page, pages, share: s, atEnd: end }) => {
+      setAtEnd(end);
+      if (page && pages) setPdfPage({ page, pages });
+      if (s !== null) {
+        setShare(s);
+        pending.current = s;
+      }
+      if (userId) savePlace(userId, id, s !== null ? { cfi, page, percent: s * 100 } : { cfi, page }).catch(() => {});
+    },
+    onSelect: (text, clear) => setPicked({ text: text.slice(0, 1000), clear }),
+    onToggleChrome: () => setChrome((c) => !c),
+    onLocations: (json) => userId && savePlace(userId, id, { locations: json }).catch(() => {}),
+  };
+
+  function changeSize(d: number) {
+    const next = SIZES[Math.max(0, Math.min(SIZES.length - 1, SIZES.indexOf(size) + d))];
+    setSize(next);
+    try {
+      localStorage.setItem(SIZE_KEY, String(next));
+    } catch {}
+  }
+
+  async function finish() {
+    if (!book) return;
+    const { error } = await setStatus(book, "read");
+    if (error) return toast(error);
+    finishSheet(book);
+  }
+
+  function saveQuote() {
+    if (!book) return;
+    const s = share ?? 0;
+    const e = entry(book.id);
+    const byPercent = e?.progress_mode === "percent" || !book.pages;
+    openSheet(
+      <NoteSheet
+        book={book}
+        page={pdfPage?.page ?? Math.max(1, Math.round(s * (book.pages ?? 0)))}
+        percent={Math.max(1, Math.round(s * 100))}
+        mode={byPercent ? "percent" : "pages"}
+        initialQuote={picked?.text ?? ""}
+        onSaved={() => {}}
+      />,
+    );
+    picked?.clear();
+    setPicked(null);
+  }
+
+  const where =
+    share === null
+      ? ""
+      : pdfPage && !book?.pages
+        ? `p. ${pdfPage.page} of ${pdfPage.pages}`
+        : book?.pages && entry(book.id)?.progress_mode !== "percent"
+          ? `p. ${Math.max(1, Math.round(share * book.pages))} of ${book.pages}`
+          : `${Math.round(share * 100)}%`;
+
+  if (file === null)
+    return (
+      <main className="mx-auto max-w-[460px] px-5 pt-16 text-center">
+        <h1 className="text-xl">This book isn&apos;t on this phone</h1>
+        <p className="mt-2 text-sm text-muted">Ebook files stay on the phone you added them on. Add the file again from the book&apos;s page to read it here.</p>
+        <Link href={`/book/${id}`} className="btn mt-6 block">
+          Back to the book
+        </Link>
+      </main>
+    );
+
+  return (
+    <div className="fixed inset-0 z-[5] bg-card text-ink">
+      {file && (
+        <div className="absolute inset-0 pt-[max(env(safe-area-inset-top),12px)] pb-[max(env(safe-area-inset-bottom),12px)]">
+          {file.kind === "epub" ? (
+            <div className="mx-auto h-full max-w-[640px] px-5 pt-12 pb-14">
+              <EpubView file={file.blob} startCfi={place?.cfi} savedLocations={place?.locations} fontSize={size} handlers={handlers} />
+            </div>
+          ) : (
+            <PdfView file={file.blob} startPage={place?.page} handlers={handlers} />
+          )}
+        </div>
+      )}
+
+      {!ready && <div className="absolute inset-0 grid place-items-center text-sm text-muted">Opening your book…</div>}
+
+      {/* Top: close, title, text size */}
+      <div
+        className={`absolute inset-x-0 top-0 flex items-center gap-2.5 bg-card/90 px-4 pt-[max(env(safe-area-inset-top),12px)] pb-2 backdrop-blur-md transition-opacity ${chrome ? "opacity-100" : "pointer-events-none opacity-0"}`}
+      >
+        <button
+          type="button"
+          aria-label="Close the book"
+          onClick={() => (window.history.length > 1 ? router.back() : router.push(`/book/${id}`))}
+          className="grid h-10 w-10 flex-none place-items-center rounded-full border border-hair bg-card shadow-card"
+        >
+          <IconX className="h-[18px] w-[18px]" />
+        </button>
+        <div className="min-w-0 flex-1 truncate text-sm font-semibold">{book?.title}</div>
+        {file?.kind === "epub" && (
+          <div className="flex flex-none items-center rounded-full border border-hair bg-card shadow-card">
+            <button type="button" aria-label="Smaller text" onClick={() => changeSize(-1)} className="h-10 w-10 text-[13px] font-semibold">
+              A
+            </button>
+            <span className="h-5 w-px bg-line" />
+            <button type="button" aria-label="Bigger text" onClick={() => changeSize(1)} className="h-10 w-10 text-[18px] font-semibold">
+              A
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Bottom: where you are, save a quote, the end */}
+      <div
+        className={`absolute inset-x-0 bottom-0 bg-card/90 px-4 pt-3 pb-[max(env(safe-area-inset-bottom),12px)] backdrop-blur-md transition-opacity ${chrome || picked || atEnd ? "opacity-100" : "pointer-events-none opacity-0"}`}
+      >
+        {atEnd && entry(id)?.status !== "read" && (
+          <div className="mx-auto mb-2.5 flex max-w-[460px] items-center gap-3 rounded-[18px] border border-hair bg-card px-4 py-3 shadow-card">
+            <span className="flex-1 text-sm font-semibold">You reached the end</span>
+            <button type="button" className="pill" onClick={finish}>
+              Mark as finished
+            </button>
+          </div>
+        )}
+        {picked ? (
+          <div className="mx-auto flex max-w-[460px] items-center gap-2">
+            <button type="button" className="btn flex-1 py-3" onClick={saveQuote}>
+              Save as quote
+            </button>
+            <button
+              type="button"
+              aria-label="Cancel"
+              className="grid h-12 w-12 flex-none place-items-center rounded-full border border-hair bg-card shadow-card"
+              onClick={() => {
+                picked.clear();
+                setPicked(null);
+              }}
+            >
+              <IconX className="h-4 w-4" />
+            </button>
+          </div>
+        ) : (
+          <div className="mx-auto max-w-[460px]">
+            <div className="relative h-1 rounded-full bg-soft">
+              <div className="absolute inset-y-0 left-0 rounded-full bg-ink" style={{ width: `${(share ?? 0) * 100}%` }} />
+            </div>
+            <div className="mt-2 flex items-center justify-between text-xs text-muted">
+              <span>{where || "Working out pages…"}</span>
+              <button type="button" className="linkbtn text-xs" onClick={saveQuote}>
+                Save a quote
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
