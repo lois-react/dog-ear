@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { Cover } from "@/components/cover";
 import { Empty } from "@/components/bits";
@@ -17,6 +17,10 @@ import { useFriends, type Reader } from "@/components/friends-provider";
 import { useBookNotes } from "@/components/use-notes";
 import { STATUS_LABEL, STATUSES, pct, type Book, type ShelfEntry, type Status } from "@/lib/books";
 import type { Note } from "@/lib/notes";
+import { Stars } from "@/components/stars";
+import { FinishSheet, TropeSheet, VIBE_ICON, useFinishSheet } from "@/components/taste-sheets";
+import { bookVibes, VIBES, type VibeAverage } from "@/lib/taste";
+import { supabaseBrowser } from "@/lib/supabase/client";
 
 /** A book's page (prototype renderBook): immersive cover header, status, progress. */
 export function BookView() {
@@ -28,6 +32,17 @@ export function BookView() {
   const mine = entry(id);
   const { readers } = useFriends();
   const focus = useFocus();
+  const finishSheet = useFinishSheet();
+  const [tropes, setTropes] = useState<string[]>([]);
+  const loadTropes = useCallback(() => {
+    supabaseBrowser()
+      .from("book_tropes")
+      .select("trope")
+      .eq("book_id", id)
+      .order("created_at")
+      .then(({ data }) => setTropes((data ?? []).map((t) => t.trope)));
+  }, [id]);
+  useEffect(() => loadTropes(), [loadTropes]);
   const { notes, revealing, reload, like } = useBookNotes(id, mine?.current_page, mine?.status);
 
   useEffect(() => {
@@ -50,7 +65,7 @@ export function BookView() {
     const { error } = await setStatus(b, status);
     if (error) return toast(error);
     if (!wasOnShelf) toast(status === "want" ? "Added to Up next" : "Added to Reading");
-    else if (status === "read") toast("Finished! Moved to Finished");
+    if (status === "read") finishSheet(b);
   }
 
   if (book === undefined) return <BackOnly onBack={back} />;
@@ -77,6 +92,20 @@ export function BookView() {
       <h1 className="mt-4 text-center text-[26px] leading-[1.15]">{book.title}</h1>
       <div className="mt-1 text-center text-sm text-muted">
         {[book.author || "Unknown author", book.pages ? `${book.pages} pages` : null].filter(Boolean).join(", ")}
+      </div>
+      <div className="mt-3 flex flex-wrap justify-center gap-1.5">
+        {tropes.map((t) => (
+          <span key={t} className="rounded-full border border-hair bg-card px-[11px] py-[5px] text-xs font-medium shadow-card">
+            {t}
+          </span>
+        ))}
+        <button
+          type="button"
+          onClick={() => openSheet(<TropeSheet book={book} existing={tropes} onAdded={loadTropes} />)}
+          className="rounded-full border border-dashed border-muted px-[11px] py-[5px] text-xs font-medium text-muted"
+        >
+          + Trope
+        </button>
       </div>
 
       {mine ? (
@@ -147,6 +176,7 @@ export function BookView() {
       )}
 
       <Together readers={readers(book.id)} onInvite={() => openSheet(<ReadTogetherSheet book={book} />)} />
+      <VibeCard book={book} entry={mine} onEdit={() => openSheet(<FinishSheet book={book} />)} />
 
       <Section title="Notes" note={notes ? `${notes.length} so far` : ""} />
       <NotesList
@@ -173,6 +203,7 @@ function Progress({ entry, readers, onUpdate }: { entry: ShelfEntry; readers: Re
   const { book } = entry;
   const { setPage } = useShelf();
   const { toast } = useUi();
+  const finishSheet = useFinishSheet();
   const [drag, setDrag] = useState<number | null>(null);
   const rangeRef = useRef<HTMLInputElement>(null);
   const page = drag ?? entry.current_page;
@@ -186,11 +217,11 @@ function Progress({ entry, readers, onUpdate }: { entry: ShelfEntry; readers: Re
       const r = await setPage(book, Number(el.value));
       setDrag(null);
       if (r.error) toast(r.error);
-      else if (r.finished) toast("Finished! Moved to Finished");
+      else if (r.finished) finishSheet(book);
     };
     el.addEventListener("change", commit);
     return () => el.removeEventListener("change", commit);
-  }, [book, setPage, toast]);
+  }, [book, setPage, toast, finishSheet]);
 
   return (
     <div className="mt-4 rounded-[22px] border border-hair bg-card p-[18px] shadow-card">
@@ -240,6 +271,62 @@ function Progress({ entry, readers, onUpdate }: { entry: ShelfEntry; readers: Re
         </>
       ) : (
         <div className="mt-2 text-xs text-muted">Tap Update page to add how many pages it has.</div>
+      )}
+    </div>
+  );
+}
+
+/** Your rating and the vibe check (prototype vibeHTML). */
+function VibeCard({ book, entry, onEdit }: { book: Book; entry: ShelfEntry | undefined; onEdit: () => void }) {
+  const { setRating } = useShelf();
+  const { toast } = useUi();
+  const [avg, setAvg] = useState<VibeAverage | null | undefined>(undefined);
+
+  useEffect(() => {
+    const load = () => bookVibes(supabaseBrowser(), book.id).then(setAvg);
+    load();
+    window.addEventListener("dogear:vibes", load);
+    return () => window.removeEventListener("dogear:vibes", load);
+  }, [book.id]);
+
+  const finished = entry?.status === "read";
+  return (
+    <div className="mt-3 rounded-[22px] border border-hair bg-card p-[18px] shadow-card">
+      {finished && (
+        <div className="mb-1.5 flex items-center justify-between border-b border-line pt-1.5 pb-2.5">
+          <b className="text-sm font-semibold">Your rating</b>
+          <Stars
+            value={entry.rating ? Number(entry.rating) : 0}
+            onChange={async (v) => {
+              const { error } = await setRating(book, v || null);
+              if (error) toast(error);
+            }}
+          />
+        </div>
+      )}
+      <div className="mb-1.5 flex items-center justify-between">
+        <b className="text-base font-bold">Vibe check</b>
+        <span className="text-xs text-muted">{avg ? `from ${avg.readers} ${avg.readers === 1 ? "reader" : "readers"}` : "No vibes yet"}</span>
+      </div>
+      {VIBES.map(([k, label]) => {
+        const Icon = VIBE_ICON[k];
+        const v = avg ? avg[k] : 0;
+        return (
+          <div key={k} className="grid grid-cols-[70px_1fr_28px] items-center gap-2.5 py-[7px]">
+            <span className="text-[13px] font-medium">{label}</span>
+            <span className="flex gap-1.5" aria-label={`${label} ${v} out of 5`}>
+              {[1, 2, 3, 4, 5].map((i) => (
+                <Icon key={i} className={`h-5 w-5 ${v >= i - 0.25 ? "opacity-100" : v >= i - 0.75 ? "opacity-55" : "opacity-[.18]"}`} />
+              ))}
+            </span>
+            <span className="text-right text-xs text-muted tabular-nums">{avg ? v.toFixed(1) : "-"}</span>
+          </div>
+        );
+      })}
+      {(entry?.status === "read" || entry?.status === "dnf") && (
+        <button type="button" className="btn mt-3 py-[13px]" onClick={onEdit}>
+          Add or change your vibes
+        </button>
       )}
     </div>
   );

@@ -7,6 +7,7 @@ import { Empty } from "@/components/bits";
 import { IconBack } from "@/components/icons";
 import { useShelf } from "@/components/shelf-provider";
 import { GROUP_LABEL, STATUSES, type Status } from "@/lib/books";
+import { starsText } from "@/lib/taste";
 
 /** One shelf pocket opened up: a grid of covers (prototype renderGroup). */
 export function GroupView() {
@@ -33,7 +34,11 @@ export function GroupView() {
             <Cover book={e.book} />
             <div className="mt-2 line-clamp-2 text-xs leading-[1.25] font-semibold">{e.book.title}</div>
             <div className="truncate text-[11px] text-muted">
-              {e.status === "reading" ? `p. ${e.current_page}${e.book.pages ? ` of ${e.book.pages}` : ""}` : e.book.author}
+              {e.status === "reading"
+                ? `p. ${e.current_page}${e.book.pages ? ` of ${e.book.pages}` : ""}`
+                : e.rating
+                  ? starsText(Number(e.rating))
+                  : e.book.author}
             </div>
           </Link>
         ))}

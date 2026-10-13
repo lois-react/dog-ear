@@ -9,6 +9,7 @@ import { useShelf } from "./shelf-provider";
 import { useUi } from "./ui";
 import { GENRES, STATUS_LABEL, searchBooks, type Book, type Found } from "@/lib/books";
 import { shrinkCover } from "@/lib/image";
+import { useFinishSheet } from "./taste-sheets";
 
 /* ---------- Find a book (prototype searchSheet) ---------- */
 
@@ -258,6 +259,7 @@ export function AddBookSheet({ title: initialTitle = "" }: { title?: string }) {
 
 export function UpdatePageSheet({ book, page }: { book: Book; page: number }) {
   const { setPage, setPages } = useShelf();
+  const finishSheet = useFinishSheet();
   const { closeSheet, toast } = useUi();
   const [value, setValue] = useState(String(page));
   const [total, setTotal] = useState("");
@@ -282,7 +284,8 @@ export function UpdatePageSheet({ book, page }: { book: Book; page: number }) {
     setSaving(false);
     if (r.error) return setError(r.error);
     closeSheet();
-    toast(r.finished ? "Finished! Moved to Finished" : "Page updated");
+    if (r.finished) finishSheet(b);
+    else toast("Page updated");
   }
 
   return (

@@ -21,6 +21,7 @@ type Ctx = {
   setPages: (book: Book, pages: number) => Promise<Result>;
   addManual: (b: { title: string; author: string; pages: number | null; genre: string | null; cover: Blob | null }) => Promise<string | null>;
   remove: (bookId: string) => Promise<Result>;
+  setRating: (book: Book, rating: number | null) => Promise<Result>;
 };
 
 const ShelfContext = createContext<Ctx | null>(null);
@@ -185,8 +186,10 @@ export function ShelfProvider({ children }: { children: ReactNode }) {
     [supabase, userId, byId],
   );
 
+  const setRating = useCallback<Ctx["setRating"]>((book, rating) => write(book, { rating }), [write]);
+
   return (
-    <ShelfContext value={{ shelf, entry, saveFound, loadBook, setStatus, setPage, setPages, addManual, remove }}>
+    <ShelfContext value={{ shelf, entry, saveFound, loadBook, setStatus, setPage, setPages, addManual, remove, setRating }}>
       {children}
     </ShelfContext>
   );

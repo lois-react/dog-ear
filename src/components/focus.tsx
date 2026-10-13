@@ -7,6 +7,7 @@ import { IconFire, IconHush, IconRain, IconX } from "./icons";
 import { useShelf } from "./shelf-provider";
 import { useStats } from "./stats-provider";
 import { useUi } from "./ui";
+import { useFinishSheet } from "./taste-sheets";
 import { setSound, type Sound } from "@/lib/sounds";
 import { clock } from "@/lib/notes";
 import type { Book } from "@/lib/books";
@@ -42,6 +43,7 @@ function FocusScreen({ run, setRun, close }: { run: Run; setRun: (r: Run) => voi
   const { setPage } = useShelf();
   const { log } = useStats();
   const { toast } = useUi();
+  const finishSheet = useFinishSheet();
   const [now, setNow] = useState(() => Date.now());
   const [sound, setSnd] = useState<Sound>("off");
   const [ending, setEnding] = useState(false);
@@ -99,7 +101,8 @@ function FocusScreen({ run, setRun, close }: { run: Run; setRun: (r: Run) => voi
     if (!ok || r.error) return toast("Couldn't save the session. Try again.");
     close();
     router.push(`/book/${book.id}`);
-    toast(r.finished ? "Session saved. You finished it!" : "Session saved");
+    toast("Session saved");
+    if (r.finished) finishSheet(book);
   }
 
   const max = book.pages ?? 20000;
