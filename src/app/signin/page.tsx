@@ -7,6 +7,7 @@ import { SUPABASE_KEY, SUPABASE_URL } from "@/lib/supabase/env";
 import { Cover } from "@/components/cover";
 import { FormError } from "@/components/form";
 import { IconLock } from "@/components/icons";
+import { Logo } from "@/components/logo";
 import { useUi } from "@/components/ui";
 
 type Purpose = "signin" | "confirm" | "reset";
@@ -142,7 +143,7 @@ export default function SignInPage() {
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-[460px] flex-col px-5 pt-5 pb-8">
-      <div className="text-[15px] font-semibold tracking-[-0.01em]">Dog-ear</div>
+      <Logo />
       <Hero />
 
       {step.kind === "email" ? (
