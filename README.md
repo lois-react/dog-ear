@@ -68,7 +68,7 @@ npx tsc --noEmit && npm run lint && npm run build
 
 | Path | What it is |
 | --- | --- |
-| `src/app/signin` | Sign in / sign up (email link or code, Google) |
+| `src/app/signin` | Sign in / sign up (emailed link, or Google) |
 | `src/app/auth/callback` | Where the email link and Google land; saves the session |
 | `src/app/(signed-in)/welcome` | First-time step: name and username |
 | `src/app/(signed-in)/(tabs)` | Home, Discover, Shelf and You, with the tab bar |
