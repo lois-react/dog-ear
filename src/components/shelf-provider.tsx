@@ -96,7 +96,14 @@ export function ShelfProvider({ children }: { children: ReactNode }) {
       // Someone may already have added it.
       const found = await find();
       if (found.data) return keep(found.data as Book);
-      const res = await supabase.from("books").insert(f).select(BOOK_COLUMNS).single();
+      let row: Partial<Found> = f;
+      let res = await supabase.from("books").insert(row).select(BOOK_COLUMNS).single();
+      // A database that hasn't had the latest setup step yet has no subjects column.
+      if (res.error && /subjects/.test(res.error.message)) {
+        row = { ...f };
+        delete row.subjects;
+        res = await supabase.from("books").insert(row).select(BOOK_COLUMNS).single();
+      }
       if (res.data) return keep(res.data as Book);
       // Added by someone else at the same moment.
       if (res.error?.code === "23505") {

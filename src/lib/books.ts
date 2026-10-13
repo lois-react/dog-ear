@@ -37,7 +37,10 @@ export type ShelfEntry = {
 };
 
 /** A search result that may not be saved in Dog-ear yet. */
-export type Found = Omit<Book, "id" | "created_by">;
+export type Found = Omit<Book, "id" | "created_by"> & {
+  /** Places and themes from the catalogue, used for spotlights. */
+  subjects?: string[];
+};
 
 // Labels as written in the prototype.
 export const STATUS_LABEL: Record<Status, string> = { reading: "Reading", want: "Up next", read: "Finished", dnf: "DNF" };
@@ -80,6 +83,11 @@ export function genreFrom(subjects: string[] | undefined): string | null {
     [/history|science|psychology|self-help|business|politics|philosophy|economics|religion|cooking|health/, "Non-fiction"],
   ];
   return rules.find(([re]) => re.test(s))?.[1] ?? null;
+}
+
+/** Up to 30 short, distinct subjects to keep with a book. */
+function subjectsFrom(list: string[] | undefined) {
+  return Array.from(new Set((list ?? []).map((x) => x.trim().slice(0, 80)).filter(Boolean))).slice(0, 30);
 }
 
 const clean = (s: string | undefined | null, max: number) => (s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
@@ -125,6 +133,7 @@ async function searchOpenLibrary(q: string, signal: AbortSignal): Promise<Found[
       pages: d.number_of_pages_median && d.number_of_pages_median < 20000 ? d.number_of_pages_median : null,
       cover_url: d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-L.jpg` : null,
       genre: genreFrom(d.subject),
+      subjects: subjectsFrom(d.subject),
     }));
 }
 
@@ -156,6 +165,7 @@ async function searchGoogle(q: string, signal: AbortSignal): Promise<Found[]> {
         pages: i.pageCount && i.pageCount < 20000 ? i.pageCount : null,
         cover_url: googleCover(i.imageLinks?.thumbnail ?? i.imageLinks?.smallThumbnail),
         genre: genreFrom(i.categories),
+        subjects: subjectsFrom(i.categories),
       };
     });
 }
@@ -191,7 +201,9 @@ export async function searchBooks(q: string, signal: AbortSignal): Promise<Found
   const gbByKey = new Map(gb.map((b) => [key(b), b]));
   const merged = ol.map((b) => {
     const g = gbByKey.get(key(b));
-    return g ? { ...b, cover_url: b.cover_url ?? g.cover_url, pages: b.pages ?? g.pages, genre: b.genre ?? g.genre } : b;
+    return g
+      ? { ...b, cover_url: b.cover_url ?? g.cover_url, pages: b.pages ?? g.pages, genre: b.genre ?? g.genre, subjects: [...(b.subjects ?? []), ...(g.subjects ?? [])].slice(0, 30) }
+      : b;
   });
   const seen = new Set(merged.map(key));
   for (const g of gb) {

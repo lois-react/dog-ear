@@ -15,21 +15,9 @@ import { useFinishSheet } from "./taste-sheets";
 
 type SearchState = { kind: "idle" } | { kind: "loading" } | { kind: "error" } | { kind: "done"; results: Found[] };
 
-export function SearchSheet() {
-  const { shelf, saveFound } = useShelf();
-  const { openSheet, closeSheet, toast } = useUi();
-  const router = useRouter();
-  const [q, setQ] = useState("");
+/** Searches the catalogues a moment after typing stops; a newer search cancels the older one. */
+export function useBookSearch(q: string) {
   const [state, setState] = useState<SearchState>({ kind: "idle" });
-  const [opening, setOpening] = useState<string | null>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    const t = setTimeout(() => inputRef.current?.focus(), 350);
-    return () => clearTimeout(t);
-  }, []);
-
-  // Search a moment after typing stops; a newer search cancels the older one.
   useEffect(() => {
     const query = q.trim();
     const ctrl = new AbortController();
@@ -47,6 +35,23 @@ export function SearchSheet() {
       ctrl.abort();
     };
   }, [q]);
+  return state;
+}
+
+export function SearchSheet() {
+  const { shelf, saveFound } = useShelf();
+  const { openSheet, closeSheet, toast } = useUi();
+  const router = useRouter();
+  const [q, setQ] = useState("");
+  const [opening, setOpening] = useState<string | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const t = setTimeout(() => inputRef.current?.focus(), 350);
+    return () => clearTimeout(t);
+  }, []);
+
+  const state = useBookSearch(q);
 
   const onShelf = (f: Found) => shelf?.find((e) => e.book.source === f.source && e.book.source_id === f.source_id);
 
@@ -121,7 +126,7 @@ export function SearchSheet() {
   );
 }
 
-function ResultRow({
+export function ResultRow({
   book,
   pill,
   onClick,

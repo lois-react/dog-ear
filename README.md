@@ -12,6 +12,8 @@ A social reading app: track your books, save quotes and notes in the margins, an
 
 In the Supabase dashboard, open **SQL Editor**, then **New query**. Paste in every file from `supabase/migrations/`, oldest first, and press **Run** for each one.
 
+For an existing project, `supabase/live-setup/` has the same steps joined per phase. Run them in order: `phase-2.sql`, `phases-3-to-6.sql`, `phase-7.sql`, `phase-8.sql`. Supabase may warn about "destructive operations": these files replace old rules and functions with new ones and don't remove your data.
+
 This creates the tables, the security rules (Row Level Security) and the storage spaces for profile photos and book cover photos.
 
 ### 2. Supabase sign-in settings

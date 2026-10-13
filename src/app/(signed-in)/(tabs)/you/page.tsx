@@ -8,6 +8,7 @@ import { GoalRing } from "@/components/goal-ring";
 import { ReadingStats, RecapButton, SavedLines } from "@/components/reading-stats";
 import { PrivacyCard } from "@/components/safety-sheets";
 import { ImportSheet } from "@/components/import-sheet";
+import { ReadingPrefsSheet } from "@/components/prefs";
 import { GoalSheet, ProfileSheet } from "@/components/profile-sheets";
 import { useProfile } from "@/components/profile-provider";
 import { useUi } from "@/components/ui";
@@ -122,6 +123,15 @@ export default function YouPage() {
           })}
         </div>
       </Card>
+
+      <button
+        type="button"
+        onClick={() => openSheet(<ReadingPrefsSheet />)}
+        className="mt-3 w-full rounded-[22px] border border-hair bg-card p-4 text-left shadow-card"
+      >
+        <b className="block text-[15px] font-semibold">Reading preferences</b>
+        <span className="text-xs text-muted">Favourite books, tropes, genres and spotlights for Discover</span>
+      </button>
 
       <button
         type="button"

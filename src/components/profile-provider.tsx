@@ -3,7 +3,7 @@
 import { Suspense, createContext, use, useCallback, useEffect, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/client";
-import { PROFILE_COLUMNS, type Profile } from "@/lib/profile";
+import { LEGACY_DEFAULTS, LEGACY_PROFILE_COLUMNS, PROFILE_COLUMNS, type Profile } from "@/lib/profile";
 import { applyTheme, storedTheme } from "@/lib/theme";
 
 type Ctx = {
@@ -27,6 +27,9 @@ export function useProfile() {
 export function ProfileProvider({ children }: { children: ReactNode }) {
   const supabase = supabaseBrowser();
   const [profile, setProfile] = useState<Profile | null>(null);
+  // True until the database has the Phase 8 columns; the app then skips first-run setup.
+  const [legacy, setLegacy] = useState(false);
+  const cols = legacy ? LEGACY_PROFILE_COLUMNS : PROFILE_COLUMNS;
 
   useEffect(() => {
     let cancelled = false;
@@ -36,15 +39,22 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
         window.location.replace("/signin");
         return;
       }
-      let { data } = await supabase.from("profiles").select(PROFILE_COLUMNS).eq("id", auth.user.id).maybeSingle();
+      let columns: string = PROFILE_COLUMNS;
+      let { data, error } = await supabase.from("profiles").select(columns).eq("id", auth.user.id).maybeSingle();
+      if (error?.code === "42703") {
+        columns = LEGACY_PROFILE_COLUMNS;
+        setLegacy(true);
+        ({ data, error } = await supabase.from("profiles").select(columns).eq("id", auth.user.id).maybeSingle());
+      }
       if (!data) {
         // Normally created automatically at sign-up; this is a safety net.
-        ({ data } = await supabase.from("profiles").insert({ id: auth.user.id }).select(PROFILE_COLUMNS).single());
+        ({ data } = await supabase.from("profiles").insert({ id: auth.user.id }).select(columns).single());
       }
       if (cancelled || !data) return;
-      setProfile(data as Profile);
+      const p = { ...(columns === PROFILE_COLUMNS ? {} : LEGACY_DEFAULTS), ...(data as object) } as unknown as Profile;
+      setProfile(p);
       // The profile's theme wins, so the choice follows you between devices.
-      if (data.theme !== storedTheme()) applyTheme(data.theme);
+      if (p.theme !== storedTheme()) applyTheme(p.theme);
     })();
     return () => {
       cancelled = true;
@@ -58,12 +68,12 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
         .from("profiles")
         .update(patch)
         .eq("id", profile.id)
-        .select(PROFILE_COLUMNS)
+        .select(cols)
         .single();
-      if (!error && data) setProfile(data as Profile);
+      if (!error && data) setProfile({ ...(legacy ? LEGACY_DEFAULTS : {}), ...(data as object) } as unknown as Profile);
       return { error };
     },
-    [supabase, profile],
+    [supabase, profile, cols, legacy],
   );
 
   const signOut = useCallback(async () => {
@@ -82,7 +92,10 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
   );
 }
 
-/** Welcome step until a username is chosen; then on to any remembered page. */
+/**
+ * Welcome step until a username is chosen, then first-run setup, then on to
+ * any remembered page (like a friend's invite link).
+ */
 function WelcomeGate({ profile }: { profile: Profile | null }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -92,13 +105,17 @@ function WelcomeGate({ profile }: { profile: Profile | null }) {
       if (pathname !== "/welcome") router.replace("/welcome");
       return;
     }
+    if (!profile.onboarded) {
+      if (pathname !== "/setup" && !pathname.startsWith("/invite/")) router.replace("/setup");
+      return;
+    }
     let next: string | null = null;
     try {
       next = localStorage.getItem("dogear-next");
       if (next) localStorage.removeItem("dogear-next");
     } catch {}
     if (next && next !== pathname) router.replace(next);
-    else if (pathname === "/welcome") router.replace("/");
+    else if (pathname === "/welcome" || pathname === "/setup") router.replace("/");
   }, [profile, pathname, router]);
   return null;
 }
