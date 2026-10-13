@@ -10,7 +10,6 @@ import { Body } from "./note-card";
 import { useFriends } from "./friends-provider";
 import { useProfile } from "./profile-provider";
 import { useUi } from "./ui";
-import { ScanButton } from "./scan-button";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { clock, type Note, type NoteKind } from "@/lib/notes";
 import { pointLabel, type Book } from "@/lib/books";
@@ -113,7 +112,6 @@ export function NoteSheet({
 
       {kind === "quote" && (
         <>
-          <ScanButton onText={(t) => setQuote(t)} />
           <label className="field-label" htmlFor="nq">
             The line
           </label>

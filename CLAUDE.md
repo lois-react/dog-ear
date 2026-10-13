@@ -55,7 +55,7 @@ Build in phases. Finish and test each phase before starting the next, and show L
 3. **Notes and friends** (done): add quote / thought / voice note, notes list on book page with the "You're on p. X" marker, the spoiler rule, friends (invite by link and username), friends' notes swipe deck on Home, likes, replies, Read together invites.
 4. **Habits and stats** (done): reading session timer with rain / fireplace / silence sounds, streak, yearly goal ring, last-7-days stats, 12-week reading calendar, You tab, Appearance setting.
 5. **Discovery and taste** (done): half-star ratings, vibe check (swoon, spice, laughs, tears), finish-a-book sheet, tropes, Discover tab with moods, tropes and "Your friends loved".
-6. **Sharing and extras:** 9:16 quote cards and reading recap images for Instagram stories, activity bell, scan a quote from a photo (built early: free on-device OCR via Tesseract.js; only switch to a paid AI API if Lois approves).
+6. **Sharing and extras:** 9:16 quote cards and reading recap images for Instagram stories, activity bell. (Scan a quote from a photo was built, then removed at Lois's request.) Your own notes can be deleted from the ••• menu.
 7. **Before launch: trust and safety**
    - **Spoiler-safe replies:** a reply is locked for a viewer until they reach the page the replier was on when they wrote it. Enforced on the server, like notes.
    - **Track by percent as well as pages** (Kindle and ebooks). The spoiler rule must work with both: a note's position is compared as a share of the book.
