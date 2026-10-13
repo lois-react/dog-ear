@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Logo } from "./logo";
+import { CloseButton } from "./close-button";
 
 export const LEGAL_UPDATED = "13 October 2026";
 
@@ -8,9 +9,12 @@ export const LEGAL_UPDATED = "13 October 2026";
 export function LegalPage({ title, intro, children }: { title: string; intro: string; children: ReactNode }) {
   return (
     <main className="mx-auto max-w-[620px] px-5 pt-5 pb-16">
-      <Link href="/" className="inline-block">
-        <Logo />
-      </Link>
+      <div className="flex items-center justify-between">
+        <Link href="/" className="inline-block">
+          <Logo />
+        </Link>
+        <CloseButton />
+      </div>
       <h1 className="mt-8 text-[28px] leading-[1.1] tracking-[-0.025em]">{title}</h1>
       <p className="mt-2 text-xs text-muted">Last updated {LEGAL_UPDATED}</p>
       <p className="mt-4 text-[15px]">{intro}</p>

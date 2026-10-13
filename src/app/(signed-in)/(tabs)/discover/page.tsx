@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { TopBar } from "@/components/top-bar";
 import { PageTitle, Section } from "@/components/bits";
@@ -12,6 +12,7 @@ import { SearchSheet } from "@/components/book-sheets";
 import { useProfile } from "@/components/profile-provider";
 import { useShelf } from "@/components/shelf-provider";
 import { supabaseBrowser } from "@/lib/supabase/client";
+import { readCache, readFresh, writeCache, writeFresh } from "@/lib/cache";
 import { searchBooks, type Found } from "@/lib/books";
 import { MOODS, SPOTLIGHTS, type TastedBook } from "@/lib/taste";
 
@@ -30,34 +31,33 @@ export default function DiscoverPage() {
   const { profile } = useProfile();
   const favTropes = profile?.fav_tropes ?? [];
   const [mood, setMood] = useState<string>("swoony");
-  const [moodBooks, setMoodBooks] = useState<TastedBook[] | null>(null);
-  const [tropes, setTropes] = useState<string[]>([]);
   const [trope, setTrope] = useState<string | null>(null);
-  const [tropeBooks, setTropeBooks] = useState<TastedBook[] | null>(null);
-  const [loved, setLoved] = useState<TastedBook[] | null>(null);
-
-  useEffect(() => {
-    const supabase = supabaseBrowser();
-    supabase.rpc("popular_tropes").then(({ data }) => setTropes(((data as { trope: string }[]) ?? []).map((t) => t.trope)));
-    supabase.rpc("friends_loved").then(({ data }) => setLoved((data as TastedBook[]) ?? []));
-  }, []);
-
-  useEffect(() => {
+  const moodBooks = useRemembered<TastedBook[]>(`mood:${mood}`, () =>
     supabaseBrowser()
       .rpc("discover_books", { p_mood: mood })
-      .then(({ data }) => setMoodBooks((data as TastedBook[]) ?? []));
-  }, [mood]);
+      .then(({ data }) => data as TastedBook[] | null),
+  );
+  const tropes =
+    useRemembered<string[]>("tropes", () =>
+      supabaseBrowser()
+        .rpc("popular_tropes")
+        .then(({ data }) => (data ? (data as { trope: string }[]).map((t) => t.trope) : null)),
+    ) ?? [];
+  const loved = useRemembered<TastedBook[]>("loved", () =>
+    supabaseBrowser()
+      .rpc("friends_loved")
+      .then(({ data }) => data as TastedBook[] | null),
+  );
 
   // Your favourite tropes come first.
   const fav = new Set(favTropes.map((t) => t.toLowerCase()));
   const ordered = [...tropes].sort((a, b) => Number(fav.has(b.toLowerCase())) - Number(fav.has(a.toLowerCase())));
   const activeTrope = trope && tropes.includes(trope) ? trope : (ordered[0] ?? null);
-  useEffect(() => {
-    if (!activeTrope) return;
+  const tropeBooks = useRemembered<TastedBook[]>(activeTrope ? `trope:${activeTrope}` : null, () =>
     supabaseBrowser()
       .rpc("discover_books", { p_trope: activeTrope })
-      .then(({ data }) => setTropeBooks((data as TastedBook[]) ?? []));
-  }, [activeTrope]);
+      .then(({ data }) => data as TastedBook[] | null),
+  );
 
   return (
     <>
@@ -125,42 +125,88 @@ export default function DiscoverPage() {
   );
 }
 
+/** A Discover row's data: what was shown last time at once, then fresh from the server. */
+function useRemembered<T>(key: string | null, load: () => PromiseLike<T | null>) {
+  const { userId } = useProfile();
+  const [value, setValue] = useState<{ key: string; v: T } | null>(null);
+  const loader = useRef(load);
+  useEffect(() => {
+    loader.current = load;
+  });
+  useEffect(() => {
+    if (!key || !userId) return;
+    let live = true;
+    const cached = readCache<T>(`discover:${key}`, userId);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- showing the remembered row, then refreshing it
+    if (cached) setValue({ key, v: cached });
+    loader.current().then((v) => {
+      if (!live || v === null) return;
+      setValue({ key, v });
+      writeCache(`discover:${key}`, userId, v);
+    });
+    return () => {
+      live = false;
+    };
+  }, [key, userId]);
+  return value && value.key === key ? value.v : null;
+}
+
 type Tile = TastedBook | (Found & { id?: undefined });
 
-/** Dog-ear's own matches first, topped up from the catalogues when there are few. */
+/**
+ * Dog-ear's own matches first, topped up from the catalogues when there are few.
+ * The last result shows at once; Dog-ear's own picks appear as soon as they
+ * arrive; catalogue searches are remembered for a day because they're slow.
+ */
 function useTopped(rpc: (() => PromiseLike<{ data: unknown }>) | null, query: string | null, deps: string) {
   const [books, setBooks] = useState<Tile[] | null>(null);
   const { shelf } = useShelf();
-  const { profile } = useProfile();
+  const { profile, userId } = useProfile();
   const favIds = profile?.favourite_books ?? [];
   useEffect(() => {
-    if (!rpc) return;
+    if (!rpc || !userId) return;
     const ctrl = new AbortController();
+    const rowKey = `discover:${deps}`;
+    const shown = readCache<Tile[]>(rowKey, userId);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- showing the remembered row, then refreshing it
+    if (shown) setBooks(shown);
     (async () => {
-      const { data } = await rpc();
+      const catKey = `catalogue:${query}`;
+      const saved = query ? readFresh<Found[]>(catKey, userId, 24 * 3600e3) : null;
+      // Everything at once rather than one after another.
+      const search =
+        query && !saved
+          ? searchBooks(query, ctrl.signal)
+              .then((r) => {
+                const withCovers = r.filter((f) => f.cover_url);
+                writeFresh(catKey, userId, withCovers);
+                return withCovers;
+              })
+              .catch(() => [] as Found[])
+          : Promise.resolve(saved ?? []);
+      const [{ data }, { data: favs }] = await Promise.all([
+        rpc(),
+        favIds.length ? supabaseBrowser().from("books").select("source, source_id").in("id", favIds) : Promise.resolve({ data: [] }),
+      ]);
       // Never suggest your favourites or books already on your shelf.
-      const { data: favs } = favIds.length
-        ? await supabaseBrowser().from("books").select("source, source_id").in("id", favIds)
-        : { data: [] };
       const key = (b: { source: string; source_id: string | null }) => `${b.source}:${b.source_id}`;
       const skip = new Set([
         ...(shelf ?? []).map((e) => key(e.book)),
         ...((favs as { source: string; source_id: string | null }[]) ?? []).map(key),
       ]);
       const own = ((data as TastedBook[] | null) ?? []).filter((b) => !skip.has(key(b)));
-      let more: Found[] = [];
-      if (own.length < 6 && query) {
-        try {
-          more = (await searchBooks(query, ctrl.signal)).filter((f) => f.cover_url);
-        } catch {}
-      }
+      if (ctrl.signal.aborted) return;
+      if (own.length && !shown) setBooks(own);
+      const more = own.length < 6 ? await search : [];
       if (ctrl.signal.aborted) return;
       own.forEach((b) => skip.add(key(b)));
-      setBooks([...own, ...more.filter((f) => !skip.has(key(f))).slice(0, 12 - own.length)]);
+      const row = [...own, ...more.filter((f) => !skip.has(key(f))).slice(0, 12 - own.length)];
+      setBooks(row);
+      writeCache(rowKey, userId, row);
     })();
     return () => ctrl.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [deps, shelf === null]);
+  }, [deps, shelf === null, userId]);
   return books;
 }
 
@@ -214,14 +260,25 @@ function Row({ books }: { books: Tile[] | null }) {
   const { saveFound } = useShelf();
   const { toast } = useUi();
   const router = useRouter();
-  if (!books) return <div className="mt-3.5 h-[220px]" aria-hidden="true" />;
+  if (!books)
+    return (
+      <div className="-mx-5 mt-3.5 flex gap-3.5 overflow-hidden px-5 pt-1 pb-2.5" aria-hidden="true">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className="w-[112px] flex-none">
+            <div className="aspect-[2/3] animate-pulse rounded-[6px] bg-soft" />
+            <div className="mt-2 h-3 w-4/5 rounded bg-soft" />
+            <div className="mt-1.5 h-2.5 w-1/2 rounded bg-soft" />
+          </div>
+        ))}
+      </div>
+    );
   if (!books.length) return <p className="py-2.5 text-[13px] text-muted">Nothing here yet.</p>;
   return (
     <div className="no-scrollbar -mx-5 mt-3.5 flex gap-3.5 overflow-x-auto px-5 pt-1 pb-2.5">
       {books.map((b) =>
         b.id ? (
           <Link key={b.id} href={`/book/${b.id}`} className="block w-[112px] min-w-0 flex-none text-left">
-            <Cover book={b} />
+            <Cover thumb book={b} />
             <div className="mt-2 line-clamp-2 text-xs leading-[1.25] font-semibold">{b.title}</div>
             {b.readers > 0 ? (
               <div className="mt-1 flex gap-1.5 text-[11px] text-muted">
@@ -249,7 +306,7 @@ function Row({ books }: { books: Tile[] | null }) {
               else toast("Couldn't open that book. Try again.");
             }}
           >
-            <Cover book={b} />
+            <Cover thumb book={b} />
             <div className="mt-2 line-clamp-2 text-xs leading-[1.25] font-semibold">{b.title}</div>
             <div className="truncate text-[11px] text-muted">{b.author}</div>
           </button>

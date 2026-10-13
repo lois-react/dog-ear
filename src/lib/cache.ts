@@ -28,3 +28,13 @@ export function clearCache() {
     for (const k of Object.keys(localStorage)) if (k.startsWith("dogear-cache:")) localStorage.removeItem(k);
   } catch {}
 }
+
+/** Like readCache, but ignores anything older than maxAgeMs. */
+export function readFresh<T>(name: string, userId: string, maxAgeMs: number): T | null {
+  const hit = readCache<{ t: number; v: T }>(name, userId);
+  return hit && Date.now() - hit.t < maxAgeMs ? hit.v : null;
+}
+
+export function writeFresh(name: string, userId: string, value: unknown) {
+  writeCache(name, userId, { t: Date.now(), v: value });
+}

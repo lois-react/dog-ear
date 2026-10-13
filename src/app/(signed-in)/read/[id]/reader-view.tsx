@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import { IconX } from "@/components/icons";
+import { useGoBack } from "@/components/close-button";
 import { NoteSheet } from "@/components/note-sheets";
 import { useProfile } from "@/components/profile-provider";
 import { useShelf } from "@/components/shelf-provider";
@@ -27,7 +28,6 @@ export function ReaderView() {
   const { loadBook, entry, setPage, setPercent, setStatus } = useShelf();
   const { openSheet, toast } = useUi();
   const finishSheet = useFinishSheet();
-  const router = useRouter();
   const [book, setBook] = useState<Book | null>(null);
   const [file, setFile] = useState<Ebook | null | undefined>(undefined);
   const [place, setPlace] = useState<Place | null>(null);
@@ -41,6 +41,7 @@ export function ReaderView() {
   const turn = useRef<{ next: () => void; prev: () => void } | null>(null);
   const swipeX = useRef(0);
   const userId = profile?.id;
+  const close = useGoBack(`/book/${id}`);
 
   useEffect(() => {
     if (!userId) return;
@@ -228,7 +229,7 @@ export function ReaderView() {
         <button
           type="button"
           aria-label="Close the book"
-          onClick={() => (window.history.length > 1 ? router.back() : router.push(`/book/${id}`))}
+          onClick={close}
           className="grid h-10 w-10 flex-none place-items-center rounded-full border border-hair bg-card shadow-card"
         >
           <IconX className="h-[18px] w-[18px]" />

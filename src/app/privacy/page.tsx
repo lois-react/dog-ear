@@ -12,8 +12,8 @@ export default function PrivacyPage() {
       <H>What we keep</H>
       <ul>
         <li>
-          <b>Your account:</b> your email address and password. Passwords are stored scrambled (hashed) by our database provider; we
-          can&apos;t read them. If you use Google, we get your name, email and profile photo from Google.
+          <b>Your account:</b> your email address and password. Passwords are stored scrambled, so nobody can read them, not even us. If you
+          use Google, we get your name, email and profile photo from Google.
         </li>
         <li>
           <b>Your profile:</b> name, username, photo or dog character, yearly goal, theme, and the reading preferences you choose.
@@ -57,24 +57,11 @@ export default function PrivacyPage() {
       </ul>
 
       <H>Services we use</H>
-      <ul>
-        <li>
-          <b>Supabase</b> stores the database, voice notes and photos.
-        </li>
-        <li>
-          <b>Vercel</b> hosts the app.
-        </li>
-        <li>
-          <b>Gmail</b> sends sign-in and password emails.
-        </li>
-        <li>
-          <b>Open Library</b> and <b>Google Books</b> receive what you type into book search, to find books and covers.
-        </li>
-        <li>
-          <b>Google</b>, only if you choose Continue with Google.
-        </li>
-        <li>Your phone&apos;s push service (Apple, Google or your browser&apos;s), only if you turn on notifications.</li>
-      </ul>
+      <p>
+        A few trusted services help run Dog-ear: they host the app, store its data, send sign-in emails, and look up books when you search.
+        They only use your information to provide Dog-ear. If you choose Continue with Google or turn on notifications, Google or your
+        phone&apos;s notification service is involved too.
+      </p>
 
       <H>Removing your data</H>
       <p>

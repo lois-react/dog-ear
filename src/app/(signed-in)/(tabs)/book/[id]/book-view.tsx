@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import { Cover } from "@/components/cover";
 import { Empty } from "@/components/bits";
 import { IconBack, IconBook, IconPlay, IconPlus } from "@/components/icons";
@@ -9,6 +9,7 @@ import { useFocus } from "@/components/focus";
 import { useShareQuote } from "@/components/share-sheet";
 import { noteMoreSheet } from "@/components/safety-sheets";
 import { ReadHereCard } from "@/components/ebook-sheets";
+import { useGoBack } from "@/components/close-button";
 import { useProfile } from "@/components/profile-provider";
 import { UpdatePageSheet } from "@/components/book-sheets";
 import { useShelf } from "@/components/shelf-provider";
@@ -29,7 +30,6 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 /** A book's page (prototype renderBook): immersive cover header, status, progress. */
 export function BookView() {
   const { id } = useParams<{ id: string }>();
-  const router = useRouter();
   const { entry, loadBook, setStatus, setHidden } = useShelf();
   const { toast, openSheet } = useUi();
   const { profile } = useProfile();
@@ -61,10 +61,7 @@ export function BookView() {
 
   const book = mine?.book ?? (loaded?.id === id ? loaded.book : undefined);
 
-  function back() {
-    if (window.history.length > 1) router.back();
-    else router.push("/shelf");
-  }
+  const back = useGoBack("/shelf");
 
   async function changeStatus(b: Book, status: Status) {
     const wasOnShelf = !!mine;

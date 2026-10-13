@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { Avatar } from "@/components/avatar";
 import { Empty } from "@/components/bits";
+import { CloseButton } from "@/components/close-button";
 import { useFriends, type Person } from "@/components/friends-provider";
 import { useUi } from "@/components/ui";
 import { supabaseBrowser } from "@/lib/supabase/client";
@@ -26,8 +27,11 @@ export function InviteView() {
   if (owner === undefined) return null;
   if (owner === null)
     return (
-      <main className="mx-auto max-w-[460px] px-5 pt-10">
-        <Empty>This invite link doesn&apos;t work any more. Ask your friend for a new one.</Empty>
+      <main className="mx-auto max-w-[460px] px-5 pt-5">
+        <div className="flex justify-end">
+          <CloseButton />
+        </div>
+        <Empty className="mt-4">This invite link doesn&apos;t work any more. Ask your friend for a new one.</Empty>
       </main>
     );
 
@@ -59,6 +63,11 @@ export function InviteView() {
       ) : (
         <button type="button" className="btn mt-7" disabled={busy} onClick={add}>
           {busy ? "Adding…" : `Add ${first} as a friend`}
+        </button>
+      )}
+      {!already && (
+        <button type="button" className="linkbtn mt-1 text-muted" onClick={() => router.replace("/")}>
+          Not now
         </button>
       )}
     </main>

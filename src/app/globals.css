@@ -279,6 +279,23 @@
   .cv.img::before {
     z-index: 1;
   }
+  .cv.img .cv-fade {
+    opacity: 0;
+    transition: opacity 0.35s ease;
+  }
+  .cv.img .cv-fade.in {
+    opacity: 1;
+  }
+  /* While a cover downloads, a soft shimmer instead of a dark box. */
+  .cv.img:has(.cv-fade:not(.in)) {
+    background: var(--soft);
+    animation: cover-wait 1.4s ease-in-out infinite;
+  }
+  @keyframes cover-wait {
+    50% {
+      opacity: 0.6;
+    }
+  }
   .cv.img::before {
     width: 4px;
     background: linear-gradient(90deg, rgba(0, 0, 0, 0.28), rgba(255, 255, 255, 0.12));

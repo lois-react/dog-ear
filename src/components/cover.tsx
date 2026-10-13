@@ -1,3 +1,5 @@
+"use client";
+
 import type { CSSProperties } from "react";
 
 export type CoverBook = {
@@ -28,7 +30,20 @@ export function Cover({
     return (
       <div className={`cv img ${className}`} style={style}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={sized(book.cover_url, thumb)} alt={`Cover of ${book.title}`} loading="lazy" decoding="async" draggable={false} />
+        <img
+          src={sized(book.cover_url, thumb)}
+          alt={`Cover of ${book.title}`}
+          loading="lazy"
+          decoding="async"
+          draggable={false}
+          className="cv-fade"
+          // Fade in once loaded (already-loaded images show at once).
+          ref={(el) => {
+            if (el?.complete) el.classList.add("in");
+          }}
+          onLoad={(e) => e.currentTarget.classList.add("in")}
+          onError={(e) => e.currentTarget.classList.add("in")}
+        />
       </div>
     );
   }

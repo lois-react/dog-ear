@@ -1,3 +1,5 @@
+import { preconnect } from "react-dom";
+import { SUPABASE_URL } from "@/lib/supabase/env";
 import type { Metadata, Viewport } from "next";
 import "@fontsource/poppins/400.css";
 import "@fontsource/poppins/400-italic.css";
@@ -8,6 +10,8 @@ import "./globals.css";
 import { themeBootScript } from "@/lib/theme";
 import { UiProvider } from "@/components/ui";
 import { RegisterServiceWorker } from "@/components/register-sw";
+import { NavTracker } from "@/components/close-button";
+import { Suspense } from "react";
 
 export const metadata: Metadata = {
   title: "Dog-ear",
@@ -25,6 +29,10 @@ export const viewport: Viewport = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  // Open the connections early: the database, and where book covers come from.
+  preconnect(SUPABASE_URL);
+  preconnect("https://covers.openlibrary.org");
+  preconnect("https://books.google.com");
   return (
     <html lang="en" suppressHydrationWarning>
       <body>
@@ -32,6 +40,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
         <UiProvider>{children}</UiProvider>
         <RegisterServiceWorker />
+        <Suspense fallback={null}>
+          <NavTracker />
+        </Suspense>
       </body>
     </html>
   );

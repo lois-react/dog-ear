@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { PageTitle } from "@/components/bits";
+import { CloseButton } from "@/components/close-button";
 import { FormError, PASSWORD_MIN, PasswordField, passwordOk } from "@/components/form";
 import { useUi } from "@/components/ui";
 import { supabaseBrowser } from "@/lib/supabase/client";
@@ -41,7 +42,10 @@ export default function ResetPasswordPage() {
   }
 
   return (
-    <main className="mx-auto max-w-[460px] px-5 pt-6 pb-10">
+    <main className="mx-auto max-w-[460px] px-5 pt-5 pb-10">
+      <div className="flex justify-end">
+        <CloseButton fallback="/you/settings" />
+      </div>
       <PageTitle title="Set a new password" sub="You'll use it the next time you sign in." />
       <form onSubmit={save} className="mt-2" noValidate>
         <PasswordField id="new-password" label="New password" value={password} onChange={setPassword} autoComplete="new-password" rules />

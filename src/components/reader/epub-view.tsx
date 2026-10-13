@@ -129,7 +129,10 @@ export function EpubView({
     return () => {
       cancelled = true;
       rendition.current = null;
-      book?.destroy();
+      // Closing while the book is still opening: let it finish first, or the
+      // library trips over its own half-loaded parts.
+      const b = book;
+      if (b) b.opened.then(() => b.destroy()).catch(() => {});
     };
     // Only reload when the file changes; size changes are applied below.
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { Avatar } from "@/components/avatar";
 import { Cover } from "@/components/cover";
 import { Logo } from "@/components/logo";
+import { CloseButton } from "@/components/close-button";
 import { Section } from "@/components/bits";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { starsText } from "@/lib/taste";
@@ -42,9 +43,12 @@ export function PublicShelf() {
 
   return (
     <main className="mx-auto max-w-[460px] px-5 pt-5 pb-14">
-      <Link href="/" className="inline-block">
-        <Logo />
-      </Link>
+      <div className="flex items-center justify-between">
+        <Link href="/" className="inline-block">
+          <Logo />
+        </Link>
+        <CloseButton />
+      </div>
       {data === undefined ? null : !data || data.private ? (
         <div className="mt-16 text-center">
           <h1 className="text-2xl">{data ? "This profile is private" : "No one here"}</h1>
