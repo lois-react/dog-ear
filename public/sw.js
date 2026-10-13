@@ -1,8 +1,12 @@
 // Dog-ear service worker. Its jobs: make the app installable, show a simple
 // offline page instead of the browser's error screen, and show push notifications.
 // It never caches your data: pages and books always come fresh from the server.
-const CACHE = "dogear-v2";
+// The app's own code is kept, so it opens fast from the home
+// screen. Those files have their version in their name, so updates still arrive.
+const CACHE = "dogear-v3";
+const STATIC = "dogear-static-v1";
 const OFFLINE = "/offline.html";
+const KEEP = [/^\/_next\/static\//];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.add(OFFLINE)));
@@ -11,14 +15,32 @@ self.addEventListener("install", (event) => {
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))),
+    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== STATIC).map((k) => caches.delete(k)))),
   );
   self.clients.claim();
 });
 
 self.addEventListener("fetch", (event) => {
-  if (event.request.mode !== "navigate") return;
-  event.respondWith(fetch(event.request).catch(() => caches.match(OFFLINE)));
+  const req = event.request;
+  if (req.mode === "navigate") {
+    event.respondWith(fetch(req).catch(() => caches.match(OFFLINE)));
+    return;
+  }
+  const url = new URL(req.url);
+  if (req.method !== "GET" || url.origin !== self.location.origin || !KEEP.some((r) => r.test(url.pathname))) return;
+  // Kept files: answer from the phone, fetch and keep them the first time.
+  event.respondWith(
+    caches.open(STATIC).then((cache) =>
+      cache.match(req).then(
+        (hit) =>
+          hit ||
+          fetch(req).then((res) => {
+            if (res.ok) cache.put(req, res.clone()).then(() => trim(cache));
+            return res;
+          }),
+      ),
+    ),
+  );
 });
 
 // Push notifications: replies, likes, invites and buddy read reminders.
@@ -54,3 +76,9 @@ self.addEventListener("notificationclick", (event) => {
     }),
   );
 });
+
+// Old versions pile up after updates; keep the newest 250 files.
+async function trim(cache) {
+  const keys = await cache.keys();
+  for (const k of keys.slice(0, Math.max(0, keys.length - 250))) await cache.delete(k);
+}

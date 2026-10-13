@@ -164,7 +164,7 @@ export function RecapButton() {
     >
       <span className="relative h-[60px] w-[76px] flex-none">
         {finished.slice(0, 3).map((e, i) => (
-          <Cover
+          <Cover thumb
             key={e.book.id}
             book={e.book}
             className="absolute! top-0 w-[38px]"

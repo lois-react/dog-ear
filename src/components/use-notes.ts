@@ -9,7 +9,7 @@ import { useUi } from "./ui";
 export async function toggleLike(note: Note): Promise<Note> {
   const supabase = supabaseBrowser();
   const { error } = note.liked
-    ? await supabase.from("likes").delete().eq("note_id", note.id).eq("user_id", (await supabase.auth.getUser()).data.user?.id ?? "")
+    ? await supabase.from("likes").delete().eq("note_id", note.id).eq("user_id", (await supabase.auth.getSession()).data.session?.user.id ?? "")
     : await supabase.from("likes").insert({ note_id: note.id });
   if (error) return note;
   return { ...note, liked: !note.liked, likes: note.likes + (note.liked ? -1 : 1) };
@@ -42,9 +42,14 @@ export function useBookNotes(bookId: string, myPlace: string | undefined, myStat
     }
   }, [supabase, bookId, toast]);
 
+  // Load once, then again when your page or status changes. Your shelf
+  // arriving (place going from unknown to known) isn't a change.
+  const lastPlace = useRef<string | null>(null);
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- loading from the server
-    load();
+    const key = `${myPlace}|${myStatus}`;
+    const prev = lastPlace.current;
+    lastPlace.current = key;
+    if (prev === null || (prev !== key && prev !== "undefined|undefined")) load();
   }, [load, myPlace, myStatus]);
 
   const like = useCallback(async (note: Note) => {

@@ -148,7 +148,7 @@ export function ActivitySheet() {
               )}
               {book && !["invite", "buddy_invite", "club_invite"].includes(i.kind) && (
                 <button type="button" onClick={() => open(i)} aria-label={`Open ${book.title}`} className="w-[30px] flex-none">
-                  <Cover book={book} style={{ borderRadius: 3, padding: 2 }} />
+                  <Cover thumb book={book} style={{ borderRadius: 3, padding: 2 }} />
                 </button>
               )}
             </div>

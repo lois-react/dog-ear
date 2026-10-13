@@ -50,7 +50,7 @@ export function NoteCard({ note, showBook, revealing, onLike, onReply, onShare, 
         </div>
         {showBook && (
           <span className="ml-auto flex">
-            <Cover book={{ title: note.book_title ?? "", author: "", cover_url: note.book_cover ?? null }} className="w-7" style={{ borderRadius: 3, boxShadow: "none", padding: 2 }} />
+            <Cover thumb book={{ title: note.book_title ?? "", author: "", cover_url: note.book_cover ?? null }} className="w-7" style={{ borderRadius: 3, boxShadow: "none", padding: 2 }} />
           </span>
         )}
         <span className={`rounded-full bg-soft px-2.5 py-1 text-xs font-semibold whitespace-nowrap ${showBook ? "ml-2" : "ml-auto"}`}>{where}</span>

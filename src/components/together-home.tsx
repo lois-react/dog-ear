@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Cover } from "./cover";
 import { Section } from "./bits";
 import { useShelf } from "./shelf-provider";
@@ -14,6 +14,11 @@ import { checkpoints, currentWeek, myTogether, shortDate, type TogetherItem } fr
 /** Home: your buddy reads and book clubs, with invites first. */
 export function TogetherHome() {
   const { loadBook } = useShelf();
+  // loadBook changes as the shelf loads; this list only needs loading once.
+  const load = useRef(loadBook);
+  useEffect(() => {
+    load.current = loadBook;
+  });
   const { openSheet } = useUi();
   const [items, setItems] = useState<TogetherItem[] | null>(null);
   const [books, setBooks] = useState<Record<string, Book>>({});
@@ -24,7 +29,7 @@ export function TogetherHome() {
     (async () => {
       const list = await myTogether(supabaseBrowser());
       const ids = [...new Set(list.map((i) => i.book_id).filter((b): b is string => !!b))];
-      const loaded = await Promise.all(ids.map((id) => loadBook(id)));
+      const loaded = await Promise.all(ids.map((id) => load.current(id)));
       if (cancelled) return;
       setBooks(Object.fromEntries(loaded.filter((b): b is Book => !!b).map((b) => [b.id, b])));
       setToday(new Date());
@@ -33,7 +38,7 @@ export function TogetherHome() {
     return () => {
       cancelled = true;
     };
-  }, [loadBook]);
+  }, []);
 
   if (!items || !today) return null;
 
@@ -66,7 +71,7 @@ export function TogetherHome() {
                 className="flex w-[250px] flex-none items-center gap-3 rounded-[22px] border border-hair bg-card p-3 shadow-card"
               >
                 {book ? (
-                  <Cover book={book} className="w-[46px] flex-none" style={{ borderRadius: 4, padding: 4 }} />
+                  <Cover thumb book={book} className="w-[46px] flex-none" style={{ borderRadius: 4, padding: 4 }} />
                 ) : (
                   <span className="grid aspect-[2/3] w-[46px] flex-none place-items-center rounded bg-soft text-[10px] text-muted">
                     Club

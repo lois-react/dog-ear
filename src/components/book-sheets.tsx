@@ -150,7 +150,7 @@ export function ResultRow({
       disabled={disabled}
       className="flex w-full items-center gap-3 rounded-2xl border border-hair bg-card p-2.5 text-left"
     >
-      <Cover book={book} className="w-[42px] flex-none" style={{ borderRadius: 4, padding: 4 }} />
+      <Cover thumb book={book} className="w-[42px] flex-none" style={{ borderRadius: 4, padding: 4 }} />
       <span className="min-w-0 flex-1">
         <b className="line-clamp-2 block text-sm leading-[1.25] font-semibold">{book.title}</b>
         <span className="block truncate text-xs text-muted">{book.author || "Unknown author"}</span>
@@ -212,7 +212,7 @@ export function AddBookSheet({ title: initialTitle = "" }: { title?: string }) {
 
       <span className="field-label">Cover</span>
       <label className="flex cursor-pointer items-center gap-3.5 rounded-[14px] border border-dashed border-muted bg-card p-3 text-sm text-muted">
-        <Cover
+        <Cover thumb
           book={{ title: preview ? title : "", author: "", cover_url: preview }}
           className="w-11 flex-none"
           style={preview ? undefined : ({ "--c": "#D9CDB4", "--a": "#111" } as React.CSSProperties)}
@@ -312,7 +312,7 @@ export function UpdatePageSheet({ book, entry }: { book: Book; entry: ShelfEntry
   return (
     <>
       <div className="flex items-center gap-3.5">
-        <Cover book={book} className="w-12 flex-none" />
+        <Cover thumb book={book} className="w-12 flex-none" />
         <div className="min-w-0">
           <h3 className="text-xl">{byPercent ? "Update your progress" : "Update your page"}</h3>
           <div className="truncate text-[13px] text-muted">

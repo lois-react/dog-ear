@@ -121,7 +121,25 @@
 
   button {
     cursor: pointer;
+  }
+
+  /* Native-feeling taps: no grey flash, no double-tap zoom delay, and a quick
+     press response so every tap feels acknowledged. */
+  a,
+  button,
+  label,
+  [role="button"] {
     -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  a:active,
+  button:not(:disabled):active {
+    opacity: 0.72;
+    transition: opacity 0s;
+  }
+  a,
+  button {
+    transition: opacity 0.18s ease;
   }
 
   button:disabled {
@@ -247,6 +265,19 @@
   }
   .cv.img {
     background-color: #2a2722;
+    overflow: hidden;
+  }
+  .cv.img img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: inherit;
+    -webkit-user-drag: none;
+  }
+  .cv.img::before {
+    z-index: 1;
   }
   .cv.img::before {
     width: 4px;

@@ -135,7 +135,7 @@ export function ClubView() {
       />
       {book ? (
         <Link href={`/book/${book.id}`} className="flex items-center gap-3.5 rounded-[22px] border border-hair bg-card p-3.5 shadow-card">
-          <Cover book={book} className="w-[60px] flex-none" style={{ borderRadius: 5 }} />
+          <Cover thumb book={book} className="w-[60px] flex-none" style={{ borderRadius: 5 }} />
           <span className="min-w-0 flex-1">
             <b className="line-clamp-2 block text-[15px] leading-[1.25] font-semibold">{book.title}</b>
             <span className="block truncate text-xs text-muted">{book.author}</span>

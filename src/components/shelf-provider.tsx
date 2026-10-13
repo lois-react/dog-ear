@@ -4,6 +4,7 @@ import { createContext, use, useCallback, useEffect, useMemo, useState, type Rea
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { BOOK_COLUMNS, type Book, type Found, type ShelfEntry, type Status } from "@/lib/books";
 import { useProfile } from "./profile-provider";
+import { readCache, writeCache } from "@/lib/cache";
 
 type Result = { error: string | null };
 
@@ -45,21 +46,30 @@ const SAVE_FAILED = "Couldn't save. Check your connection and try again.";
 /** Loads your shelf once and keeps every screen in step when it changes. */
 export function ShelfProvider({ children }: { children: ReactNode }) {
   const supabase = supabaseBrowser();
-  const { profile } = useProfile();
-  const userId = profile?.id;
+  const { userId } = useProfile();
   const [shelf, setShelf] = useState<ShelfEntry[] | null>(null);
   const [extra, setExtra] = useState<Record<string, Book>>({}); // books opened but not on the shelf
 
   const reload = useCallback(async () => {
     if (!userId) return;
-    const { data } = await supabase.from("user_books").select(ENTRY_COLUMNS).eq("user_id", userId).order("updated_at", { ascending: false });
-    setShelf((data as unknown as ShelfEntry[]) ?? []);
+    const { data, error } = await supabase.from("user_books").select(ENTRY_COLUMNS).eq("user_id", userId).order("updated_at", { ascending: false });
+    // Offline or a hiccup: keep what we have rather than showing an empty shelf.
+    if (error) setShelf((s) => s ?? []);
+    else setShelf((data as unknown as ShelfEntry[]) ?? []);
   }, [supabase, userId]);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- loading from the server
+    if (!userId) return;
+    // Show the shelf remembered on this phone at once, then refresh it.
+    const cached = readCache<ShelfEntry[]>("shelf", userId);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loading from the phone, then the server
+    if (cached) setShelf(cached);
     reload();
-  }, [reload]);
+  }, [userId, reload]);
+
+  useEffect(() => {
+    if (userId && shelf) writeCache("shelf", userId, shelf);
+  }, [userId, shelf]);
 
   const byId = useMemo(() => new Map((shelf ?? []).map((e) => [e.book.id, e])), [shelf]);
   const entry = useCallback((id: string) => byId.get(id), [byId]);

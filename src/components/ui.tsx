@@ -84,7 +84,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
             role="dialog"
             aria-modal="true"
             tabIndex={-1}
-            className={`fixed inset-x-0 bottom-0 z-11 mx-auto max-h-[90%] max-w-[500px] overflow-y-auto rounded-t-[28px] bg-bg px-5 pt-2.5 pb-[calc(24px+env(safe-area-inset-bottom,0px))] outline-none transition-transform duration-320 ease-[cubic-bezier(.2,.8,.2,1)] ${open ? "translate-y-0" : "translate-y-[105%]"}`}
+            className={`fixed inset-x-0 bottom-0 z-11 mx-auto max-h-[90%] max-w-[500px] overflow-y-auto overscroll-contain rounded-t-[28px] bg-bg px-5 pt-2.5 pb-[calc(24px+env(safe-area-inset-bottom,0px))] outline-none transition-transform duration-320 ease-[cubic-bezier(.2,.8,.2,1)] ${open ? "translate-y-0" : "translate-y-[105%]"}`}
           >
             <div className="mx-auto mb-3.5 h-[5px] w-10 rounded-[5px] bg-line" />
             {/* Stays in the top corner while a long sheet scrolls. */}

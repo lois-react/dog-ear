@@ -32,9 +32,15 @@ export function NoteDeck({ onShare }: { onShare?: (n: Note) => void }) {
   const start = useRef<number | null>(null);
   const pageKey = (shelf ?? []).map((e) => `${e.book.id}:${e.current_page}:${e.current_percent}:${e.status}`).join(",");
 
+  // Load once, then again only when your place in a book changes. Your shelf
+  // arriving (unknown to known) isn't a change.
+  const lastKey = useRef<string | null>(null);
+  const key = shelf ? pageKey : "?";
   useEffect(() => {
-    feedNotes(supabaseBrowser()).then((n) => n && setNotes(n));
-  }, [pageKey]);
+    const prev = lastKey.current;
+    lastKey.current = key;
+    if (prev === null || (prev !== key && prev !== "?")) feedNotes(supabaseBrowser()).then((n) => n && setNotes(n));
+  }, [key]);
 
   if (!notes) return <div className="h-[330px] rounded-[24px] bg-soft" aria-hidden="true" />;
   if (!notes.length) return <Empty>Notes from friends show up here as you read together.</Empty>;

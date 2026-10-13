@@ -11,15 +11,25 @@ export type CoverBook = {
  * prototype's plain typographic fallback (title and author on a dark card).
  * Never draw or illustrate covers.
  */
-export function Cover({ book, className = "", style }: { book: CoverBook; className?: string; style?: CSSProperties }) {
+export function Cover({
+  book,
+  className = "",
+  style,
+  thumb = false,
+}: {
+  book: CoverBook;
+  className?: string;
+  style?: CSSProperties;
+  /** Shown small (lists, rows): fetch a smaller image. */
+  thumb?: boolean;
+}) {
   if (book.cover_url) {
+    // Only downloads when it's about to come on screen.
     return (
-      <div
-        role="img"
-        aria-label={`Cover of ${book.title}`}
-        className={`cv img ${className}`}
-        style={{ backgroundImage: `url("${book.cover_url}")`, ...style }}
-      />
+      <div className={`cv img ${className}`} style={style}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={sized(book.cover_url, thumb)} alt={`Cover of ${book.title}`} loading="lazy" decoding="async" draggable={false} />
+      </div>
     );
   }
   return (
@@ -29,4 +39,9 @@ export function Cover({ book, className = "", style }: { book: CoverBook; classN
       {book.author && <div className="a">{book.author}</div>}
     </div>
   );
+}
+
+/** Open Library serves three sizes; small covers don't need the large one. */
+function sized(url: string, thumb: boolean) {
+  return thumb ? url.replace(/^(https:\/\/covers\.openlibrary\.org\/b\/[a-z]+\/[^-]+)-L\.jpg$/, "$1-M.jpg") : url;
 }
