@@ -9,7 +9,18 @@ import { useShelf } from "./shelf-provider";
 import { useUi } from "./ui";
 import type { Book } from "@/lib/books";
 import { shrinkCover } from "@/lib/image";
-import { MAX_EBOOK_MB, getPlace, kindOf, listEbooks, mb, readDetails, removeEbook, saveEbook, type Ebook, type EbookKind } from "@/lib/ebooks";
+import {
+  MAX_EBOOK_MB,
+  getPlace,
+  kindOf,
+  listEbooks,
+  mb,
+  readDetails,
+  removeEbook,
+  saveEbook,
+  type Ebook,
+  type EbookKind,
+} from "@/lib/ebooks";
 
 const ACCEPT = ".epub,.pdf,application/epub+zip,application/pdf";
 
@@ -89,7 +100,14 @@ export function UploadEbookSheet() {
       <div className="text-[13px] text-muted">
         EPUB or PDF, up to {MAX_EBOOK_MB} MB, without DRM. The file stays on this phone; your page, quotes and notes sync as usual.
       </div>
-      <input ref={input} type="file" accept={ACCEPT} className="hidden" onChange={(e) => pick(e.target.files?.[0])} data-testid="ebook-file" />
+      <input
+        ref={input}
+        type="file"
+        accept={ACCEPT}
+        className="hidden"
+        onChange={(e) => pick(e.target.files?.[0])}
+        data-testid="ebook-file"
+      />
       {!file ? (
         <button type="button" className="btn mt-5" disabled={busy} onClick={() => input.current?.click()}>
           {busy ? "Opening…" : "Choose a file"}
@@ -158,7 +176,14 @@ export function ReadHereCard({ book }: { book: Book }) {
   if (has === undefined || !profile) return null;
   return (
     <>
-      <input ref={input} type="file" accept={ACCEPT} className="hidden" onChange={(e) => attach(e.target.files?.[0])} data-testid="attach-file" />
+      <input
+        ref={input}
+        type="file"
+        accept={ACCEPT}
+        className="hidden"
+        onChange={(e) => attach(e.target.files?.[0])}
+        data-testid="attach-file"
+      />
       {has ? (
         <button type="button" className="btn mt-3" onClick={() => router.push(`/read/${book.id}`)}>
           {has.percent > 0 ? `Keep reading · ${Math.round(has.percent)}%` : "Read in Dog-ear"}

@@ -6,6 +6,8 @@ export type ReaderHandlers = {
   onSelect: (text: string, clear: () => void) => void;
   onToggleChrome: () => void;
   onLocations: (json: string) => void;
+  /** Page-turn controls, for the buttons around the book (EPUB only). */
+  onControls?: (c: { next: () => void; prev: () => void }) => void;
 };
 
 /** The app's current colours (light or dark), for drawing inside the book. */

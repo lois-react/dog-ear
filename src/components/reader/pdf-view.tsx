@@ -64,11 +64,22 @@ export function PdfView({ file, startPage, handlers }: { file: Blob; startPage?:
     const el = box.current;
     if (!el || !doc || !pageH) return;
     const page = Math.min(doc.numPages, Math.floor((el.scrollTop + el.clientHeight / 3) / (pageH + GAP)) + 1);
-    h.current.onMove({ page, pages: doc.numPages, share: page / doc.numPages, atEnd: el.scrollTop + el.clientHeight >= el.scrollHeight - 4 });
+    h.current.onMove({
+      page,
+      pages: doc.numPages,
+      share: page / doc.numPages,
+      atEnd: el.scrollTop + el.clientHeight >= el.scrollHeight - 4,
+    });
   }
 
   return (
-    <div ref={setBox} onScroll={onScroll} onClick={() => h.current.onToggleChrome()} className="h-full overflow-y-auto px-3 pt-16 pb-28" data-testid="pdf">
+    <div
+      ref={setBox}
+      onScroll={onScroll}
+      onClick={() => h.current.onToggleChrome()}
+      className="h-full overflow-y-auto px-3 pt-16 pb-28"
+      data-testid="pdf"
+    >
       {doc &&
         width > 0 &&
         Array.from({ length: doc.numPages }, (_, i) => <PdfPage key={i} doc={doc} n={i + 1} width={width} height={pageH} root={root} />)}
@@ -76,7 +87,19 @@ export function PdfView({ file, startPage, handlers }: { file: Blob; startPage?:
   );
 }
 
-function PdfPage({ doc, n, width, height, root }: { doc: PDFDocumentProxy; n: number; width: number; height: number; root: HTMLElement | null }) {
+function PdfPage({
+  doc,
+  n,
+  width,
+  height,
+  root,
+}: {
+  doc: PDFDocumentProxy;
+  n: number;
+  width: number;
+  height: number;
+  root: HTMLElement | null;
+}) {
   const holder = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [near, setNear] = useState(false);

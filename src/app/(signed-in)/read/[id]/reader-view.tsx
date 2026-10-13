@@ -38,6 +38,8 @@ export function ReaderView() {
   const [atEnd, setAtEnd] = useState(false);
   const [picked, setPicked] = useState<{ text: string; clear: () => void } | null>(null);
   const [size, setSize] = useState(100);
+  const turn = useRef<{ next: () => void; prev: () => void } | null>(null);
+  const swipeX = useRef(0);
   const userId = profile?.id;
 
   useEffect(() => {
@@ -98,7 +100,16 @@ export function ReaderView() {
   }, [book, sync]);
 
   const handlers: ReaderHandlers = {
-    onReady: () => setReady(true),
+    onReady: () => {
+      setReady(true);
+      if (file?.kind !== "epub") return;
+      try {
+        if (!localStorage.getItem("dogear-reader-hint")) {
+          localStorage.setItem("dogear-reader-hint", "1");
+          toast("Tap the right edge or swipe to turn the page");
+        }
+      } catch {}
+    },
     onMove: ({ cfi, page, pages, share: s, atEnd: end }) => {
       setAtEnd(end);
       if (page && pages) setPdfPage({ page, pages });
@@ -110,6 +121,9 @@ export function ReaderView() {
     },
     onSelect: (text, clear) => setPicked({ text: text.slice(0, 1000), clear }),
     onToggleChrome: () => setChrome((c) => !c),
+    onControls: (c) => {
+      turn.current = c;
+    },
     onLocations: (json) => userId && savePlace(userId, id, { locations: json }).catch(() => {}),
   };
 
@@ -160,7 +174,9 @@ export function ReaderView() {
     return (
       <main className="mx-auto max-w-[460px] px-5 pt-16 text-center">
         <h1 className="text-xl">This book isn&apos;t on this phone</h1>
-        <p className="mt-2 text-sm text-muted">Ebook files stay on the phone you added them on. Add the file again from the book&apos;s page to read it here.</p>
+        <p className="mt-2 text-sm text-muted">
+          Ebook files stay on the phone you added them on. Add the file again from the book&apos;s page to read it here.
+        </p>
         <Link href={`/book/${id}`} className="btn mt-6 block">
           Back to the book
         </Link>
@@ -182,6 +198,28 @@ export function ReaderView() {
       )}
 
       {!ready && <div className="absolute inset-0 grid place-items-center text-sm text-muted">Opening your book…</div>}
+
+      {/* Page-turn areas over the book's edges. They sit outside the book's own
+          frame, so they work the same on every phone. */}
+      {file?.kind === "epub" &&
+        ready &&
+        (["prev", "next"] as const).map((dir) => (
+          <button
+            key={dir}
+            type="button"
+            aria-label={dir === "prev" ? "Previous page" : "Next page"}
+            onClick={() => turn.current?.[dir]()}
+            onTouchStart={(e) => (swipeX.current = e.changedTouches[0].clientX)}
+            onTouchEnd={(e) => {
+              const dx = e.changedTouches[0].clientX - swipeX.current;
+              if (Math.abs(dx) > 50) {
+                e.preventDefault();
+                turn.current?.[dx < 0 ? "next" : "prev"]();
+              }
+            }}
+            className={`absolute top-[90px] bottom-[110px] w-[22%] ${dir === "prev" ? "left-0" : "right-0"}`}
+          />
+        ))}
 
       {/* Top: close, title, text size */}
       <div
@@ -243,8 +281,30 @@ export function ReaderView() {
             <div className="relative h-1 rounded-full bg-soft">
               <div className="absolute inset-y-0 left-0 rounded-full bg-ink" style={{ width: `${(share ?? 0) * 100}%` }} />
             </div>
-            <div className="mt-2 flex items-center justify-between text-xs text-muted">
-              <span>{where || "Working out pages…"}</span>
+            <div className="mt-1 flex items-center justify-between text-xs text-muted">
+              <span className="flex items-center gap-1">
+                {file?.kind === "epub" && (
+                  <button
+                    type="button"
+                    aria-label="Previous page"
+                    className="grid h-10 w-10 place-items-center"
+                    onClick={() => turn.current?.prev()}
+                  >
+                    <Chevron left />
+                  </button>
+                )}
+                <span>{where || "Working out pages…"}</span>
+                {file?.kind === "epub" && (
+                  <button
+                    type="button"
+                    aria-label="Next page"
+                    className="grid h-10 w-10 place-items-center"
+                    onClick={() => turn.current?.next()}
+                  >
+                    <Chevron />
+                  </button>
+                )}
+              </span>
               <button type="button" className="linkbtn text-xs" onClick={saveQuote}>
                 Save a quote
               </button>
@@ -253,5 +313,22 @@ export function ReaderView() {
         )}
       </div>
     </div>
+  );
+}
+
+function Chevron({ left }: { left?: boolean }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      className="h-5 w-5 text-ink"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d={left ? "M15 5l-7 7 7 7" : "M9 5l7 7-7 7"} />
+    </svg>
   );
 }

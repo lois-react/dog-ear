@@ -37,20 +37,34 @@ export function EpubView({
       const ePub = (await import("epubjs")).default;
       book = ePub(await file.arrayBuffer());
       if (cancelled || !el.current) return;
-      const r = book.renderTo(el.current, { width: "100%", height: "100%", flow: "paginated", spread: "none", allowScriptedContent: false });
+      const r = book.renderTo(el.current, {
+        width: "100%",
+        height: "100%",
+        flow: "paginated",
+        spread: "none",
+        allowScriptedContent: false,
+      });
       rendition.current = r;
+      h.current.onControls?.({ next: () => r.next(), prev: () => r.prev() });
 
       // Poppins and the app's colours inside the book's page.
       r.hooks.content.register((c: Contents) => {
         const style = c.document.createElement("style");
         style.textContent = [400, 600, 700]
-          .map((w) => `@font-face{font-family:Poppins;font-weight:${w};src:url(${location.origin}/reader/poppins-${w}.woff2) format("woff2")}`)
+          .map(
+            (w) => `@font-face{font-family:Poppins;font-weight:${w};src:url(${location.origin}/reader/poppins-${w}.woff2) format("woff2")}`,
+          )
           .join("");
         c.document.head.appendChild(style);
       });
       const t = readerTheme();
       r.themes.default({
-        body: { "font-family": "Poppins, sans-serif !important", color: `${t.ink} !important`, background: `${t.page} !important`, "line-height": "1.7 !important" },
+        body: {
+          "font-family": "Poppins, sans-serif !important",
+          color: `${t.ink} !important`,
+          background: `${t.page} !important`,
+          "line-height": "1.7 !important",
+        },
         "p, li, span, div": { "font-family": "Poppins, sans-serif !important", color: `${t.ink} !important` },
         a: { color: `${t.ink} !important` },
         "::selection": { background: t.hl },

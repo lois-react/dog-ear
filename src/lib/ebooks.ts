@@ -127,8 +127,14 @@ export function savePlace(userId: string, bookId: string, patch: Partial<Omit<Pl
 export const mb = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(bytes < 10 * 1024 * 1024 ? 1 : 0)} MB`;
 
 /** Title, author, cover and length from the file itself, to fill in the book's details. */
-export async function readDetails(file: File, kind: EbookKind): Promise<{ title: string; author: string; pages: number | null; cover: Blob | null }> {
-  const fallback = file.name.replace(/\.(epub|pdf)$/i, "").replace(/[_-]+/g, " ").trim();
+export async function readDetails(
+  file: File,
+  kind: EbookKind,
+): Promise<{ title: string; author: string; pages: number | null; cover: Blob | null }> {
+  const fallback = file.name
+    .replace(/\.(epub|pdf)$/i, "")
+    .replace(/[_-]+/g, " ")
+    .trim();
   if (kind === "pdf") {
     const pdfjs = await loadPdfjs();
     const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
