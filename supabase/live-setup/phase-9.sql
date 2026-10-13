@@ -1,5 +1,11 @@
 -- Dog-ear: database step for Phase 9 (buddy reads, book clubs, reminders, push).
 -- Paste all of this into Supabase > SQL Editor > New query, then press Run, once.
+-- It runs as one transaction: if anything fails, nothing is changed and you can simply run it again.
+
+begin;
+
+-- Take the bell's table first, so the app reading it at the same moment can't deadlock this step.
+lock table public.activity in access exclusive mode;
 
 -- Phase 9: reading together.
 --
@@ -533,3 +539,5 @@ begin
 exception when others then
   raise notice 'pg_cron is not available; buddy read reminders stay off';
 end $$;
+
+commit;
