@@ -86,8 +86,8 @@ export function NoteCard({ note, showBook, revealing, onLike, onReply, onShare, 
             </FootButton>
           )}
           <span className="ml-auto">{showBook ? ago(note.created_at) : ""}</span>
-          {!mine && onMore && (
-            <FootButton label="More" onClick={() => onMore(note)}>
+          {onMore && (
+            <FootButton label={mine ? "Delete or more" : "More"} onClick={() => onMore(note)}>
               <span className="px-1 text-base leading-none tracking-[1px]">•••</span>
             </FootButton>
           )}

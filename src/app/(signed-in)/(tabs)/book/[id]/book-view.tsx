@@ -7,7 +7,8 @@ import { Empty } from "@/components/bits";
 import { IconBack, IconBook, IconPlay, IconPlus } from "@/components/icons";
 import { useFocus } from "@/components/focus";
 import { useShareQuote } from "@/components/share-sheet";
-import { ReportSheet } from "@/components/safety-sheets";
+import { noteMoreSheet } from "@/components/safety-sheets";
+import { useProfile } from "@/components/profile-provider";
 import { UpdatePageSheet } from "@/components/book-sheets";
 import { useShelf } from "@/components/shelf-provider";
 import { useUi } from "@/components/ui";
@@ -30,6 +31,7 @@ export function BookView() {
   const router = useRouter();
   const { entry, loadBook, setStatus, setHidden } = useShelf();
   const { toast, openSheet } = useUi();
+  const { profile } = useProfile();
   const [loaded, setLoaded] = useState<{ id: string; book: Book | null } | null>(null);
   const mine = entry(id);
   const { readers } = useFriends();
@@ -191,7 +193,7 @@ export function BookView() {
         onLike={like}
         onReply={(n) => openSheet(<ReplySheet note={n} bookTitle={book.title} onChanged={reload} />)}
         onShare={(n) => shareQuote(n, book)}
-        onMore={(n) => openSheet(<ReportSheet target={{ note: n }} onDone={reload} />)}
+        onMore={(n) => openSheet(noteMoreSheet(n, profile?.id, reload))}
       />
 
       {mine && (

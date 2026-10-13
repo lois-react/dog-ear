@@ -161,3 +161,42 @@ export function PrivacyCard() {
     </Card>
   );
 }
+
+/** Delete one of your own notes, with its likes, replies and voice file. */
+export function DeleteNoteSheet({ note, onDone }: { note: { id: string; kind: string; audio_path: string | null }; onDone?: () => void }) {
+  const { closeSheet, toast } = useUi();
+  const [busy, setBusy] = useState(false);
+  const what = note.kind === "quote" ? "quote" : note.kind === "voice" ? "voice note" : "note";
+
+  async function del() {
+    setBusy(true);
+    const supabase = supabaseBrowser();
+    const { error } = await supabase.from("notes").delete().eq("id", note.id);
+    if (!error && note.audio_path) await supabase.storage.from("voice").remove([note.audio_path]);
+    setBusy(false);
+    closeSheet();
+    if (error) return toast("Couldn't delete. Try again.");
+    toast(`Deleted your ${what}`);
+    onDone?.();
+  }
+
+  return (
+    <>
+      <h3 className="text-xl">Delete this {what}?</h3>
+      <div className="mt-1 text-[13px] text-muted">It will be gone for good, along with its likes and replies.</div>
+      <button type="button" className="btn mt-5" disabled={busy} onClick={del}>
+        {busy ? "Deleting…" : "Delete"}
+      </button>
+      <div className="mt-1 text-center">
+        <button type="button" className="linkbtn text-muted" onClick={closeSheet}>
+          Keep it
+        </button>
+      </div>
+    </>
+  );
+}
+
+/** The ••• on a note: delete your own, report someone else's. */
+export function noteMoreSheet(note: { id: string; user_id: string; kind: string; audio_path: string | null }, myId: string | undefined, onDone: () => void) {
+  return note.user_id === myId ? <DeleteNoteSheet note={note} onDone={onDone} /> : <ReportSheet target={{ note }} onDone={onDone} />;
+}
