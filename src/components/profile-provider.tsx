@@ -82,14 +82,23 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
   );
 }
 
-/** Welcome step until a username is chosen. */
+/** Welcome step until a username is chosen; then on to any remembered page. */
 function WelcomeGate({ profile }: { profile: Profile | null }) {
   const router = useRouter();
   const pathname = usePathname();
   useEffect(() => {
     if (!profile) return;
-    if (!profile.username && pathname !== "/welcome") router.replace("/welcome");
-    if (profile.username && pathname === "/welcome") router.replace("/");
+    if (!profile.username) {
+      if (pathname !== "/welcome") router.replace("/welcome");
+      return;
+    }
+    let next: string | null = null;
+    try {
+      next = localStorage.getItem("dogear-next");
+      if (next) localStorage.removeItem("dogear-next");
+    } catch {}
+    if (next && next !== pathname) router.replace(next);
+    else if (pathname === "/welcome") router.replace("/");
   }, [profile, pathname, router]);
   return null;
 }

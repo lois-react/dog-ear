@@ -8,7 +8,14 @@ import { IconBack, IconBook, IconPlus } from "@/components/icons";
 import { UpdatePageSheet } from "@/components/book-sheets";
 import { useShelf } from "@/components/shelf-provider";
 import { useUi } from "@/components/ui";
+import { Avatar } from "@/components/avatar";
+import { Section } from "@/components/bits";
+import { NoteCard } from "@/components/note-card";
+import { NoteSheet, ReadTogetherSheet, ReplySheet } from "@/components/note-sheets";
+import { useFriends, type Reader } from "@/components/friends-provider";
+import { useBookNotes } from "@/components/use-notes";
 import { STATUS_LABEL, STATUSES, pct, type Book, type ShelfEntry, type Status } from "@/lib/books";
+import type { Note } from "@/lib/notes";
 
 /** A book's page (prototype renderBook): immersive cover header, status, progress. */
 export function BookView() {
@@ -18,6 +25,8 @@ export function BookView() {
   const { toast, openSheet } = useUi();
   const [loaded, setLoaded] = useState<{ id: string; book: Book | null } | null>(null);
   const mine = entry(id);
+  const { readers } = useFriends();
+  const { notes, revealing, reload, like } = useBookNotes(id, mine?.current_page, mine?.status);
 
   useEffect(() => {
     let live = true;
@@ -104,9 +113,37 @@ export function BookView() {
         </div>
       )}
 
-      {mine?.status === "reading" && (
-        <Progress entry={mine} onUpdate={() => openSheet(<UpdatePageSheet book={book} page={mine.current_page} />)} />
+      {mine && mine.status !== "want" && (
+        <div className="mt-3.5 grid grid-cols-1 gap-2.5">
+          <button
+            type="button"
+            onClick={() => openSheet(<NoteSheet book={book} page={mine.current_page} onSaved={reload} />)}
+            className="flex items-center justify-center gap-2 rounded-2xl border border-hair bg-card p-3.5 text-sm font-semibold shadow-card"
+          >
+            <IconPlus className="h-[18px] w-[18px]" />
+            Add a note
+          </button>
+        </div>
       )}
+
+      {mine?.status === "reading" && (
+        <Progress
+          entry={mine}
+          readers={readers(book.id)}
+          onUpdate={() => openSheet(<UpdatePageSheet book={book} page={mine.current_page} />)}
+        />
+      )}
+
+      <Together readers={readers(book.id)} onInvite={() => openSheet(<ReadTogetherSheet book={book} />)} />
+
+      <Section title="Notes" note={notes ? `${notes.length} so far` : ""} />
+      <NotesList
+        notes={notes}
+        entry={mine}
+        revealing={revealing}
+        onLike={like}
+        onReply={(n) => openSheet(<ReplySheet note={n} bookTitle={book.title} onChanged={reload} />)}
+      />
 
       {mine && (
         <div className="mt-6 text-center">
@@ -120,7 +157,7 @@ export function BookView() {
 }
 
 /** Your page with a slider (prototype .pcard + .trk). */
-function Progress({ entry, onUpdate }: { entry: ShelfEntry; onUpdate: () => void }) {
+function Progress({ entry, readers, onUpdate }: { entry: ShelfEntry; readers: Reader[]; onUpdate: () => void }) {
   const { book } = entry;
   const { setPage } = useShelf();
   const { toast } = useUi();
@@ -160,6 +197,18 @@ function Progress({ entry, onUpdate }: { entry: ShelfEntry; onUpdate: () => void
           <div className="relative mt-1.5 h-[58px]">
             <div className="absolute inset-x-0 bottom-3 h-2 rounded-lg bg-soft" />
             <div className="absolute bottom-3 left-0 h-2 rounded-lg bg-ink" style={{ width: `${p}%` }} />
+            {readers
+              .filter((r) => r.status === "reading" || r.status === "read")
+              .map((r) => (
+                <span
+                  key={r.person.id}
+                  className="absolute bottom-[26px] -translate-x-1/2"
+                  style={{ left: `${pct(r.status === "read" ? (book.pages ?? 0) : r.current_page, book.pages)}%` }}
+                  title={`${r.person.name || r.person.username} is on p. ${r.current_page}`}
+                >
+                  <Avatar person={r.person} size={26} friend className="border-2 border-card" />
+                </span>
+              ))}
             <span
               className="pointer-events-none absolute bottom-1.5 h-5 w-5 -translate-x-1/2 rounded-full border-4 border-card bg-ink shadow-[0_2px_6px_rgba(0,0,0,.3)]"
               style={{ left: `${p}%` }}
@@ -175,13 +224,72 @@ function Progress({ entry, onUpdate }: { entry: ShelfEntry; onUpdate: () => void
               className="absolute inset-x-0 bottom-0 m-0 h-[34px] w-full touch-none opacity-0"
             />
           </div>
-          <div className="text-xs text-muted">Drag to your page.</div>
+          <div className="text-xs text-muted">Drag to your page. Friends&apos; notes unlock as you pass them.</div>
         </>
       ) : (
         <div className="mt-2 text-xs text-muted">Tap Update page to add how many pages it has.</div>
       )}
     </div>
   );
+}
+
+/** Who else has this book (prototype .together). */
+function Together({ readers, onInvite }: { readers: Reader[]; onInvite: () => void }) {
+  const names = readers.map((r) => r.person.name?.split(" ")[0] || r.person.username || "A friend");
+  const list = names.length <= 2 ? names.join(" and ") : `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`;
+  return (
+    <div className="mt-2.5 flex items-center gap-3 rounded-[18px] border border-hair bg-card px-3.5 py-3 shadow-card">
+      <span className="flex">
+        {readers.slice(0, 3).map((r, i) => (
+          <Avatar key={r.person.id} person={r.person} size={26} friend className={`border-2 border-card ${i ? "-ml-2" : ""}`} />
+        ))}
+      </span>
+      <span className="flex-1 text-[13px] leading-[1.35] text-muted">
+        {readers.length ? (
+          <>
+            <b className="font-semibold text-ink">{list}</b> {readers.length > 1 ? "have" : "has"} this too
+          </>
+        ) : (
+          "None of your friends have this yet"
+        )}
+      </span>
+      <button type="button" className="pill" onClick={onInvite}>
+        Invite
+      </button>
+    </div>
+  );
+}
+
+/** Notes in page order, with "You're on p. X" where you are (prototype listHTML). */
+function NotesList({
+  notes,
+  entry,
+  revealing,
+  onLike,
+  onReply,
+}: {
+  notes: Note[] | null;
+  entry: ShelfEntry | undefined;
+  revealing: Set<string>;
+  onLike: (n: Note) => void;
+  onReply: (n: Note) => void;
+}) {
+  if (!notes) return <div className="h-32 rounded-[24px] bg-soft" aria-hidden="true" />;
+  if (!notes.length) return <Empty>No notes yet. Leave the first one.</Empty>;
+  const showMarker = entry?.status === "reading";
+  const markerAt = showMarker ? notes.findIndex((n) => n.page > entry.current_page) : -1;
+  const marker = (
+    <div key="here" className="mt-1.5 mb-5 flex justify-center">
+      <span className="rounded-full bg-ink px-3.5 py-[7px] text-xs font-semibold text-inv">You&apos;re on p. {entry?.current_page}</span>
+    </div>
+  );
+  const out: React.ReactNode[] = [];
+  notes.forEach((n, i) => {
+    if (i === markerAt) out.push(marker);
+    out.push(<NoteCard key={n.id} note={n} revealing={revealing.has(n.id)} onLike={onLike} onReply={onReply} className="mb-3.5" />);
+  });
+  if (showMarker && markerAt === -1) out.push(marker);
+  return <div>{out}</div>;
 }
 
 function RemoveSheet({ book }: { book: Book }) {

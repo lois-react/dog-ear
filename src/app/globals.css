@@ -319,6 +319,40 @@
     background: var(--muted);
     opacity: 0.5;
   }
+  /* Notes (prototype .quote / .lockwrap / .chip / .reveal) */
+  .quote-mark {
+    background: var(--hl);
+    color: var(--ink);
+    padding: 1px 4px;
+    border-radius: 4px;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+  .lock-blur {
+    filter: blur(7px);
+    opacity: 0.55;
+    pointer-events: none;
+    user-select: none;
+  }
+  .reveal .lock-blur {
+    animation: note-clear 0.9s ease forwards;
+  }
+  .reveal .lock-chip {
+    animation: chip-out 0.5s ease forwards;
+  }
+  @keyframes note-clear {
+    to {
+      filter: blur(0);
+      opacity: 1;
+    }
+  }
+  @keyframes chip-out {
+    to {
+      opacity: 0;
+      transform: translate(-50%, -50%) scale(0.8);
+    }
+  }
+
   .no-scrollbar {
     scrollbar-width: none;
   }

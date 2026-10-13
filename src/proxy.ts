@@ -30,7 +30,11 @@ export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
   const isPublic = PUBLIC.some((p) => path === p || path.startsWith(p + "/"));
 
-  if (!signedIn && !isPublic) return redirect(request, response, "/signin");
+  if (!signedIn && !isPublic) {
+    // Remember where they were heading (e.g. a friend's invite link).
+    const next = path === "/" ? "" : `?next=${encodeURIComponent(path + request.nextUrl.search)}`;
+    return redirect(request, response, `/signin${next}`);
+  }
   if (signedIn && path === "/signin") return redirect(request, response, "/");
   return response;
 }

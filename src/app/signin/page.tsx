@@ -154,6 +154,7 @@ export default function SignInPage() {
 
           <Suspense fallback={null}>
             <LinkError />
+            <RememberNext />
           </Suspense>
 
           <div className="mt-5 flex rounded-full bg-soft p-1" role="tablist" aria-label="Sign in or create account">
@@ -280,6 +281,19 @@ export default function SignInPage() {
       )}
     </main>
   );
+}
+
+/** Keeps ?next= (e.g. a friend's invite link) so we can go there after signing in. */
+function RememberNext() {
+  const next = useSearchParams().get("next");
+  useEffect(() => {
+    if (next && next.startsWith("/") && !next.startsWith("//")) {
+      try {
+        localStorage.setItem("dogear-next", next);
+      } catch {}
+    }
+  }, [next]);
+  return null;
 }
 
 /** Shown when an emailed link failed (the callback sends people back with ?error). */

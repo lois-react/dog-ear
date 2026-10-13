@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { useProfile } from "@/components/profile-provider";
 import { FormError, NameField, UsernameField } from "@/components/form";
 import { PageTitle } from "@/components/bits";
@@ -20,7 +19,6 @@ export default function WelcomePage() {
 
 function WelcomeForm({ profile }: { profile: Profile }) {
   const { updateProfile } = useProfile();
-  const router = useRouter();
   // Google sign-ups arrive with a name; suggest a username from it.
   const [name, setName] = useState(profile.name);
   const [username, setUsername] = useState(() => cleanUsername(profile.name.split(" ")[0] ?? ""));
@@ -37,7 +35,7 @@ function WelcomeForm({ profile }: { profile: Profile }) {
     setSaving(false);
     if (error?.code === "23505") return setError("That username is taken. Try another.");
     if (error) return setError(saveErrorText(error));
-    router.replace("/");
+    // WelcomeGate moves on (Home, or the invite link they arrived with).
   }
 
   return (

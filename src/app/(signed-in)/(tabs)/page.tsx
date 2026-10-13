@@ -4,6 +4,7 @@ import Link from "next/link";
 import { TopBar } from "@/components/top-bar";
 import { Empty, Section } from "@/components/bits";
 import { HeroCard } from "@/components/hero-card";
+import { NoteDeck } from "@/components/note-deck";
 import { SearchSheet } from "@/components/book-sheets";
 import { IconClock, IconFlame, IconTarget } from "@/components/icons";
 import { useProfile } from "@/components/profile-provider";
@@ -44,7 +45,7 @@ export default function HomePage() {
       )}
 
       <Section title="From your friends" note="Swipe through" />
-      <Empty>Notes from friends show up here as you read together.</Empty>
+      <NoteDeck />
     </>
   );
 }

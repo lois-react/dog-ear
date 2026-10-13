@@ -12,6 +12,8 @@ import { applyTheme, THEMES, type Theme } from "@/lib/theme";
 import { saveErrorText } from "@/lib/profile";
 import { finishedThisYear } from "@/lib/books";
 import { useShelf } from "@/components/shelf-provider";
+import { useFriends } from "@/components/friends-provider";
+import { AddFriendsSheet, FriendSheet, PersonRow } from "@/components/friends-sheets";
 
 export default function YouPage() {
   const { profile, updateProfile, signOut } = useProfile();
@@ -92,6 +94,8 @@ export default function YouPage() {
         </button>
       </Card>
 
+      <FriendsCard />
+
       <Card className="mt-3">
         <div className="text-xs text-muted">Appearance</div>
         <div className="mt-2.5 flex rounded-full bg-soft p-1" role="radiogroup" aria-label="Appearance">
@@ -122,5 +126,57 @@ export default function YouPage() {
         </button>
       </div>
     </>
+  );
+}
+
+/** Your friends and friend requests. */
+function FriendsCard() {
+  const { friends, incoming, accept, removeFriend } = useFriends();
+  const { openSheet, toast } = useUi();
+  return (
+    <Card className="mt-3">
+      <div className="flex items-baseline justify-between">
+        <span className="text-xs text-muted">Friends</span>
+        <span className="text-xs text-muted">{friends?.length ?? ""}</span>
+      </div>
+
+      {incoming.length > 0 && (
+        <div className="mt-2.5 flex flex-col gap-2">
+          {incoming.map((p) => (
+            <PersonRow
+              key={p.id}
+              person={p}
+              right={
+                <span className="flex gap-1.5">
+                  <button
+                    type="button"
+                    className="rounded-full bg-ink px-3.5 py-[7px] text-[13px] font-semibold text-inv"
+                    onClick={async () => toast((await accept(p.id)) ? `You and ${p.name || p.username} are friends` : "Couldn't accept. Try again.")}
+                  >
+                    Accept
+                  </button>
+                  <button type="button" className="pill" onClick={() => removeFriend(p.id)} aria-label={`Decline ${p.name}`}>
+                    Decline
+                  </button>
+                </span>
+              }
+            />
+          ))}
+        </div>
+      )}
+
+      <div className="mt-2.5 flex flex-col gap-2">
+        {friends?.map((p) => (
+          <PersonRow key={p.id} person={p} onClick={() => openSheet(<FriendSheet person={p} />)} />
+        ))}
+        {friends && !friends.length && !incoming.length && (
+          <p className="text-[13px] text-muted">Add friends to read together. Their notes unlock as you reach their page.</p>
+        )}
+      </div>
+
+      <button type="button" className="btn mt-3.5 py-[13px]" onClick={() => openSheet(<AddFriendsSheet />)}>
+        Add friends
+      </button>
+    </Card>
   );
 }

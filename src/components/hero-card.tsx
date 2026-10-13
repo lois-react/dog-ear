@@ -5,6 +5,8 @@ import { Cover } from "./cover";
 import { IconPen } from "./icons";
 import { UpdatePageSheet } from "./book-sheets";
 import { useUi } from "./ui";
+import { Avatar } from "./avatar";
+import { useFriends } from "./friends-provider";
 import { pct, type ShelfEntry } from "@/lib/books";
 
 /**
@@ -15,6 +17,7 @@ export function HeroCard({ entry }: { entry: ShelfEntry }) {
   const { book, current_page: page } = entry;
   const router = useRouter();
   const { openSheet } = useUi();
+  const readers = useFriends().readers(book.id);
   const open = () => router.push(`/book/${book.id}`);
 
   return (
@@ -47,6 +50,11 @@ export function HeroCard({ entry }: { entry: ShelfEntry }) {
             <span>
               <b className="font-semibold">p. {page}</b>
               {book.pages ? ` of ${book.pages}` : ""}
+            </span>
+            <span className="flex">
+              {readers.slice(0, 4).map((r, i) => (
+                <Avatar key={r.person.id} person={r.person} size={26} friend className={`border-2 border-black/35 ${i ? "-ml-2" : ""}`} />
+              ))}
             </span>
           </div>
           <div className="h-1.5 overflow-hidden rounded-md bg-white/20">
