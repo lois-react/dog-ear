@@ -56,3 +56,25 @@ export async function bookVibes(supabase: SupabaseClient, bookId: string): Promi
 }
 
 export const starsText = (r: number) => "★".repeat(Math.floor(r)) + (r % 1 ? "½" : "");
+
+/**
+ * Spotlights people can choose in setup. Discover only shows the ones each
+ * person picked. Matching uses catalogue subjects and readers' tropes, so it
+ * covers books by and about these places and communities.
+ */
+export const SPOTLIGHTS: { key: string; label: string; words: string[] }[] = [
+  {
+    key: "african",
+    label: "African writers & stories",
+    words: ["africa", "nigeria", "ghana", "kenya", "south africa", "zimbabwe", "uganda", "senegal", "cameroon", "ethiopia", "somali", "sudan", "rwanda", "tanzania", "igbo", "yoruba", "hausa", "lagos", "biafra", "congo", "malawi", "zambia", "sierra leone", "liberia"],
+  },
+  { key: "caribbean", label: "Caribbean writers & stories", words: ["caribbean", "jamaica", "trinidad", "barbados", "haiti", "cuba", "dominican", "antigua", "grenada", "guyana"] },
+  { key: "black-diaspora", label: "Black diaspora stories", words: ["african american", "black british", "diaspora", "harlem", "civil rights", "windrush"] },
+  { key: "south-asian", label: "South Asian writers & stories", words: ["india", "pakistan", "bangladesh", "sri lanka", "south asia", "punjab", "bengal", "nepal"] },
+  { key: "east-asian", label: "East Asian writers & stories", words: ["china", "japan", "korea", "taiwan", "hong kong", "chinese", "japanese", "korean"] },
+  { key: "latin-american", label: "Latin American writers & stories", words: ["latin america", "mexico", "brazil", "argentina", "colombia", "chile", "peru", "venezuela", "cuba"] },
+  { key: "middle-eastern", label: "Middle Eastern writers & stories", words: ["middle east", "iran", "lebanon", "syria", "egypt", "palestin", "iraq", "arab", "turkey", "persian"] },
+  { key: "translated", label: "Translated fiction", words: ["translated", "translation", "translations into english"] },
+  { key: "lgbtq", label: "LGBTQ+ stories", words: ["lgbt", "gay", "lesbian", "queer", "transgender", "bisexual", "nonbinary"] },
+  { key: "classics", label: "Classics", words: ["classic"] },
+];

@@ -82,7 +82,10 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
   );
 }
 
-/** Welcome step until a username is chosen; then on to any remembered page. */
+/**
+ * Welcome step until a username is chosen, then first-run setup, then on to
+ * any remembered page (like a friend's invite link).
+ */
 function WelcomeGate({ profile }: { profile: Profile | null }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -90,6 +93,10 @@ function WelcomeGate({ profile }: { profile: Profile | null }) {
     if (!profile) return;
     if (!profile.username) {
       if (pathname !== "/welcome") router.replace("/welcome");
+      return;
+    }
+    if (!profile.onboarded) {
+      if (pathname !== "/setup" && !pathname.startsWith("/invite/")) router.replace("/setup");
       return;
     }
     let next: string | null = null;

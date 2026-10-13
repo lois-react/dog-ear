@@ -8,9 +8,15 @@ export type Profile = {
   yearly_goal: number;
   theme: Theme;
   is_private: boolean;
+  favourite_books: string[];
+  fav_tropes: string[];
+  fav_genres: string[];
+  spotlights: string[];
+  onboarded: boolean;
 };
 
-export const PROFILE_COLUMNS = "id, name, username, avatar_url, yearly_goal, theme, is_private";
+export const PROFILE_COLUMNS =
+  "id, name, username, avatar_url, yearly_goal, theme, is_private, favourite_books, fav_tropes, fav_genres, spotlights, onboarded";
 
 /** Lowercase letters, numbers and underscores, 3 to 20 characters. */
 export const USERNAME_RE = /^[a-z0-9_]{3,20}$/;
