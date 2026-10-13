@@ -6,6 +6,8 @@ import { TopBar } from "@/components/top-bar";
 import { PageTitle } from "@/components/bits";
 import { Cover } from "@/components/cover";
 import { SearchSheet } from "@/components/book-sheets";
+import { PickSheet } from "@/components/pick-sheet";
+import { IconShuffle } from "@/components/icons";
 import { useShelf } from "@/components/shelf-provider";
 import { useUi } from "@/components/ui";
 import { GROUP_LABEL, STATUSES } from "@/lib/books";
@@ -18,6 +20,7 @@ export default function ShelfPage() {
   const genres = ["All", ...Array.from(new Set(mine.map((e) => e.book.genre).filter((g): g is string => !!g))).sort()];
   const active = genres.includes(genre) ? genre : "All";
   const inGenre = (g: string | null) => active === "All" || g === active;
+  const upNext = mine.filter((e) => e.status === "want" && inGenre(e.book.genre));
 
   return (
     <>
@@ -63,7 +66,23 @@ export default function ShelfPage() {
         })}
       </div>
 
-      <button type="button" className="btn mt-[26px]" onClick={() => openSheet(<SearchSheet />)}>
+      {upNext.length > 1 && (
+        <button
+          type="button"
+          onClick={() => openSheet(<PickSheet pile={upNext} />)}
+          className="mt-[26px] flex w-full items-center gap-3.5 rounded-[22px] border border-hair bg-card p-4 text-left shadow-card"
+        >
+          <span className="grid h-10 w-10 flex-none place-items-center rounded-full bg-hl">
+            <IconShuffle className="h-5 w-5" />
+          </span>
+          <span>
+            <b className="block text-[15px] font-semibold">Can&apos;t decide?</b>
+            <span className="text-xs text-muted">Let Dog-ear pick from your Up next pile</span>
+          </span>
+        </button>
+      )}
+
+      <button type="button" className={`btn ${upNext.length > 1 ? "mt-3.5" : "mt-[26px]"}`} onClick={() => openSheet(<SearchSheet />)}>
         Add a book
       </button>
     </>

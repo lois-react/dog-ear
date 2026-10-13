@@ -361,6 +361,19 @@
     }
   }
 
+  /* "Can't decide?": the chosen cover lands with a little bounce. */
+  .pick-pop {
+    animation: pick-pop 0.55s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+  }
+  @keyframes pick-pop {
+    from {
+      transform: scale(0.85) rotate(-4deg);
+    }
+    to {
+      transform: scale(1) rotate(0);
+    }
+  }
+
   .no-scrollbar {
     scrollbar-width: none;
   }

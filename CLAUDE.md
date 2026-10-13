@@ -55,13 +55,13 @@ Build in phases. Finish and test each phase before starting the next, and show L
 3. **Notes and friends** (done): add quote / thought / voice note, notes list on book page with the "You're on p. X" marker, the spoiler rule, friends (invite by link and username), friends' notes swipe deck on Home, likes, replies, Read together invites.
 4. **Habits and stats** (done): reading session timer with rain / fireplace / silence sounds, streak, yearly goal ring, last-7-days stats, 12-week reading calendar, You tab, Appearance setting.
 5. **Discovery and taste** (done): half-star ratings, vibe check (swoon, spice, laughs, tears), finish-a-book sheet, tropes, Discover tab with moods, tropes and "Your friends loved".
-6. **Sharing and extras:** 9:16 quote cards and reading recap images for Instagram stories, activity bell. (Scan a quote from a photo was built, then removed at Lois's request.) Your own notes can be deleted from the ••• menu.
-7. **Before launch: trust and safety**
+6. **Sharing and extras** (done): 9:16 quote cards and reading recap images for Instagram stories, activity bell. (Scan a quote from a photo was built, then removed at Lois's request.) Your own notes can be deleted from the ••• menu.
+7. **Before launch: trust and safety** (done)
    - **Spoiler-safe replies:** a reply is locked for a viewer until they reach the page the replier was on when they wrote it. Enforced on the server, like notes.
    - **Track by percent as well as pages** (Kindle and ebooks). The spoiler rule must work with both: a note's position is compared as a share of the book.
    - **Privacy and safety:** private profile option, hide a specific book from friends, block a user, report a note or reply.
    - **Import from Goodreads and StoryGraph:** upload either app's CSV export to bring in books, statuses, ratings and dates read.
-8. **Before launch: first-run setup**
+8. **Before launch: first-run setup** (done)
    - New people pick 3 favourite books, favourite tropes, and what they like to read (for example authors from particular places, genres). Discover uses these from day one.
    - **Spotlight by preference:** Discover's spotlight follows each person's own choices. If someone picks African authors, they get an African authors spotlight; if they pick something else, they get that. Never force one focus on everyone.
    - **"Can't decide?":** picks your next read at random from your Up next pile, with a fun reveal.

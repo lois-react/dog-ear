@@ -15,8 +15,11 @@ export type Profile = {
   onboarded: boolean;
 };
 
-export const PROFILE_COLUMNS =
-  "id, name, username, avatar_url, yearly_goal, theme, is_private, favourite_books, fav_tropes, fav_genres, spotlights, onboarded";
+const BASE_COLUMNS = "id, name, username, avatar_url, yearly_goal, theme, is_private";
+export const PROFILE_COLUMNS = `${BASE_COLUMNS}, favourite_books, fav_tropes, fav_genres, spotlights, onboarded`;
+/** For a database that hasn't had the Phase 8 setup step yet. */
+export const LEGACY_PROFILE_COLUMNS = BASE_COLUMNS;
+export const LEGACY_DEFAULTS = { favourite_books: [], fav_tropes: [], fav_genres: [], spotlights: [], onboarded: true };
 
 /** Lowercase letters, numbers and underscores, 3 to 20 characters. */
 export const USERNAME_RE = /^[a-z0-9_]{3,20}$/;
