@@ -5,6 +5,7 @@ import { TopBar } from "@/components/top-bar";
 import { PageTitle, Section } from "@/components/bits";
 import { IconBolt, IconCozy, IconLaughs, IconMoon, IconSearch, IconSwoon, IconTears } from "@/components/icons";
 import { useUi } from "@/components/ui";
+import { SearchSheet } from "@/components/book-sheets";
 
 const MOODS = [
   { key: "swoony", label: "Swoony", Icon: IconSwoon },
@@ -17,7 +18,7 @@ const MOODS = [
 
 // Phase 1: the Discover layout. Mood, trope and friends' picks fill in at Phase 5.
 export default function DiscoverPage() {
-  const { toast } = useUi();
+  const { openSheet } = useUi();
   const [mood, setMood] = useState("swoony");
 
   return (
@@ -27,7 +28,7 @@ export default function DiscoverPage() {
 
       <button
         type="button"
-        onClick={() => toast("Book search arrives in the next update")}
+        onClick={() => openSheet(<SearchSheet />)}
         className="mt-4 flex w-full items-center gap-2.5 rounded-2xl border border-hair bg-card px-4 py-3.5 text-left text-sm text-muted shadow-card"
       >
         <IconSearch className="h-[18px] w-[18px]" />

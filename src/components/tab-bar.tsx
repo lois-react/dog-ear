@@ -1,5 +1,6 @@
 "use client";
 
+import { Suspense } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { IconDiscover, IconHome, IconShelf, IconYou } from "./icons";
@@ -13,8 +14,19 @@ const TABS = [
 
 /** The floating black pill tab bar. Only the active tab shows its label. */
 export function TabBar() {
-  const pathname = usePathname();
-  const active = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
+  return (
+    <Suspense fallback={<Bar pathname={null} />}>
+      <LiveBar />
+    </Suspense>
+  );
+}
+
+function LiveBar() {
+  return <Bar pathname={usePathname()} />;
+}
+
+function Bar({ pathname }: { pathname: string | null }) {
+  const active = (href: string) => !!pathname && (href === "/" ? pathname === "/" : pathname.startsWith(href));
 
   return (
     <nav

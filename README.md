@@ -12,7 +12,7 @@ A social reading app: track your books, save quotes and notes in the margins, an
 
 In the Supabase dashboard, open **SQL Editor**, then **New query**. Paste in every file from `supabase/migrations/`, oldest first, and press **Run** for each one.
 
-This creates the tables, the security rules (Row Level Security) and the storage space for profile photos.
+This creates the tables, the security rules (Row Level Security) and the storage spaces for profile photos and book cover photos.
 
 ### 2. Supabase sign-in settings
 
@@ -80,5 +80,9 @@ npx tsc --noEmit && npm run lint && npm run build
 | `src/lib/theme.ts` | Light / dark / Match phone |
 | `src/proxy.ts` | Sends signed-out visitors to sign-in |
 | `src/app/globals.css` | Colour tokens copied from the prototype |
+| `src/lib/books.ts` | Book search (Open Library first, Google Books as backup) and genres |
+| `src/components/shelf-provider.tsx` | Your shelf, shared by every screen |
+| `src/app/(signed-in)/(tabs)/book/[id]` | A book's page |
+| `src/app/(signed-in)/(tabs)/shelf/[status]` | One shelf pocket opened up |
 | `supabase/migrations` | Database tables and security rules |
 | `supabase/templates` | Sign-in email designs |

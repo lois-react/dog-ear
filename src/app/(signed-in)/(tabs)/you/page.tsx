@@ -10,14 +10,17 @@ import { useProfile } from "@/components/profile-provider";
 import { useUi } from "@/components/ui";
 import { applyTheme, THEMES, type Theme } from "@/lib/theme";
 import { saveErrorText } from "@/lib/profile";
+import { finishedThisYear } from "@/lib/books";
+import { useShelf } from "@/components/shelf-provider";
 
 export default function YouPage() {
   const { profile, updateProfile, signOut } = useProfile();
+  const { shelf } = useShelf();
   const { openSheet, closeSheet, toast } = useUi();
 
   if (!profile) return <TopBar />;
 
-  const done = 0; // Finished books arrive in Phase 2.
+  const done = finishedThisYear(shelf);
   const goal = profile.yearly_goal;
 
   async function setTheme(theme: Theme) {

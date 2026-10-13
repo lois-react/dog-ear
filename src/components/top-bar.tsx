@@ -6,11 +6,12 @@ import { IconBell, IconSearch } from "./icons";
 import { useProfile } from "./profile-provider";
 import { useUi } from "./ui";
 import { greeting } from "@/lib/profile";
+import { SearchSheet } from "./book-sheets";
 
 /** Avatar and greeting on the left, search and activity on the right (prototype .tb). */
 export function TopBar() {
   const { profile } = useProfile();
-  const { toast } = useUi();
+  const { toast, openSheet } = useUi();
   if (!profile) return <TopBarSkeleton />;
 
   const first = (profile.name || profile.username || "").split(" ")[0];
@@ -24,7 +25,7 @@ export function TopBar() {
           <span className="block truncate text-[15px] leading-[1.25] font-semibold">{first}</span>
         </span>
       </Link>
-      <IconButton label="Search books" onClick={() => toast("Book search arrives in the next update")}>
+      <IconButton label="Search books" onClick={() => openSheet(<SearchSheet />)}>
         <IconSearch className="h-[19px] w-[19px]" />
       </IconButton>
       <IconButton label="Activity" onClick={() => toast("Nothing new yet")}>

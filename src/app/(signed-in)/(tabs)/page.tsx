@@ -3,26 +3,45 @@
 import Link from "next/link";
 import { TopBar } from "@/components/top-bar";
 import { Empty, Section } from "@/components/bits";
+import { HeroCard } from "@/components/hero-card";
+import { SearchSheet } from "@/components/book-sheets";
 import { IconClock, IconFlame, IconTarget } from "@/components/icons";
 import { useProfile } from "@/components/profile-provider";
+import { useShelf } from "@/components/shelf-provider";
+import { useUi } from "@/components/ui";
+import { finishedThisYear } from "@/lib/books";
 
-// Phase 1: the Home layout with honest empty states. Books, notes and stats
-// fill in from Phase 2 onwards.
 export default function HomePage() {
   const { profile } = useProfile();
+  const { shelf } = useShelf();
+  const { openSheet } = useUi();
+  const reading = (shelf ?? []).filter((e) => e.status === "reading");
 
   return (
     <>
       <TopBar />
 
       <div className="mt-4 grid grid-cols-3 gap-2.5">
+        {/* Streak and reading time arrive with reading sessions in Phase 4. */}
         <Stat icon={<IconFlame />} label="Streak" value={0} unit=" days" />
-        <Stat icon={<IconTarget />} label="Goal" value={0} unit={`/${profile?.yearly_goal ?? "–"}`} />
+        <Stat icon={<IconTarget />} label="Goal" value={finishedThisYear(shelf)} unit={`/${profile?.yearly_goal ?? "–"}`} />
         <Stat icon={<IconClock />} label="This week" value={0} unit=" min" />
       </div>
 
-      <Section title="Currently reading" note="0 books" />
-      <Empty>Pick a book to start.</Empty>
+      <Section title="Currently reading" note={`${reading.length} ${reading.length === 1 ? "book" : "books"}`} />
+      {shelf === null ? (
+        <div className="h-[220px] rounded-[26px] bg-soft" aria-hidden="true" />
+      ) : reading.length ? (
+        <div className="no-scrollbar -mx-5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pt-1 pb-2.5">
+          {reading.map((e) => (
+            <HeroCard key={e.book.id} entry={e} />
+          ))}
+        </div>
+      ) : (
+        <button type="button" className="block w-full" onClick={() => openSheet(<SearchSheet />)}>
+          <Empty>Pick a book to start.</Empty>
+        </button>
+      )}
 
       <Section title="From your friends" note="Swipe through" />
       <Empty>Notes from friends show up here as you read together.</Empty>

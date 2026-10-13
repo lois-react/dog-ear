@@ -1,0 +1,209 @@
+/*
+ * Books: types, catalogue search (Open Library first, Google Books as backup)
+ * and small helpers shared by the shelf, search and book screens.
+ */
+
+export type Status = "reading" | "want" | "read" | "dnf";
+export type Source = "openlibrary" | "google" | "manual";
+
+export type Book = {
+  id: string;
+  source: Source;
+  source_id: string | null;
+  title: string;
+  author: string;
+  pages: number | null;
+  cover_url: string | null;
+  genre: string | null;
+  created_by: string | null;
+};
+
+export const BOOK_COLUMNS = "id, source, source_id, title, author, pages, cover_url, genre, created_by";
+
+/** One of your books, as it sits on your shelf. */
+export type ShelfEntry = {
+  book: Book;
+  status: Status;
+  current_page: number;
+  rating: number | null;
+  started_at: string | null;
+  finished_at: string | null;
+  updated_at: string;
+};
+
+/** A search result that may not be saved in Dog-ear yet. */
+export type Found = Omit<Book, "id" | "created_by">;
+
+// Labels as written in the prototype.
+export const STATUS_LABEL: Record<Status, string> = { reading: "Reading", want: "Up next", read: "Finished", dnf: "DNF" };
+export const GROUP_LABEL: Record<Status, string> = { reading: "Reading", want: "Up next", read: "Finished", dnf: "Did not finish" };
+export const STATUSES: Status[] = ["reading", "want", "read", "dnf"];
+
+export const GENRES = [
+  "Romance",
+  "Fantasy",
+  "Sci-fi",
+  "Mystery",
+  "Thriller",
+  "Horror",
+  "Historical",
+  "Literary",
+  "Classic",
+  "Young adult",
+  "Memoir",
+  "Non-fiction",
+  "Poetry",
+];
+
+/** Picks one genre from a catalogue's subject list. Order matters: most specific first. */
+export function genreFrom(subjects: string[] | undefined): string | null {
+  if (!subjects?.length) return null;
+  const s = subjects.slice(0, 40).join(" | ").toLowerCase();
+  const rules: [RegExp, string][] = [
+    [/romance|love stories/, "Romance"],
+    [/fantasy|magic|dragons/, "Fantasy"],
+    [/science fiction|sci-fi|dystopia/, "Sci-fi"],
+    [/horror|gothic|vampire|ghost/, "Horror"],
+    [/thriller|suspense/, "Thriller"],
+    [/mystery|detective|crime/, "Mystery"],
+    [/young adult|teen/, "Young adult"],
+    [/poetry|poems/, "Poetry"],
+    [/biography|autobiography|memoir/, "Memoir"],
+    [/historical fiction/, "Historical"],
+    [/classic/, "Classic"],
+    [/fiction|novel/, "Literary"],
+    [/history|science|psychology|self-help|business|politics|philosophy|economics|religion|cooking|health/, "Non-fiction"],
+  ];
+  return rules.find(([re]) => re.test(s))?.[1] ?? null;
+}
+
+const clean = (s: string | undefined | null, max: number) => (s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+const key = (b: { title: string; author: string }) =>
+  `${b.title.toLowerCase().replace(/[^a-z0-9]/g, "")}|${b.author.toLowerCase().split(" ").pop() ?? ""}`;
+
+type OlDoc = {
+  key: string;
+  title?: string;
+  author_name?: string[];
+  cover_i?: number;
+  number_of_pages_median?: number;
+  subject?: string[];
+};
+
+type GVolume = {
+  id: string;
+  volumeInfo?: {
+    title?: string;
+    subtitle?: string;
+    authors?: string[];
+    pageCount?: number;
+    categories?: string[];
+    imageLinks?: { thumbnail?: string; smallThumbnail?: string };
+  };
+};
+
+async function searchOpenLibrary(q: string, signal: AbortSignal): Promise<Found[]> {
+  const url = new URL("https://openlibrary.org/search.json");
+  url.searchParams.set("q", q);
+  url.searchParams.set("limit", "15");
+  url.searchParams.set("fields", "key,title,author_name,cover_i,number_of_pages_median,subject");
+  const res = await fetch(url, { signal });
+  if (!res.ok) throw new Error(`Open Library ${res.status}`);
+  const data: { docs?: OlDoc[] } = await res.json();
+  return (data.docs ?? [])
+    .filter((d) => d.title)
+    .map((d) => ({
+      source: "openlibrary" as const,
+      source_id: d.key.replace("/works/", ""),
+      title: clean(d.title, 300),
+      author: clean(d.author_name?.slice(0, 2).join(", "), 200),
+      pages: d.number_of_pages_median && d.number_of_pages_median < 20000 ? d.number_of_pages_median : null,
+      cover_url: d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-L.jpg` : null,
+      genre: genreFrom(d.subject),
+    }));
+}
+
+/** Google's cover links: force https, drop the page-curl effect, ask for a sharper size. */
+function googleCover(link?: string) {
+  if (!link) return null;
+  return link.replace(/^http:/, "https:").replace("&edge=curl", "").replace("zoom=5", "zoom=1");
+}
+
+async function searchGoogle(q: string, signal: AbortSignal): Promise<Found[]> {
+  const url = new URL("https://www.googleapis.com/books/v1/volumes");
+  url.searchParams.set("q", q);
+  url.searchParams.set("maxResults", "15");
+  url.searchParams.set("printType", "books");
+  const apiKey = process.env.NEXT_PUBLIC_GOOGLE_BOOKS_KEY;
+  if (apiKey) url.searchParams.set("key", apiKey);
+  const res = await fetch(url, { signal });
+  if (!res.ok) throw new Error(`Google Books ${res.status}`);
+  const data: { items?: GVolume[] } = await res.json();
+  return (data.items ?? [])
+    .filter((v) => v.volumeInfo?.title)
+    .map((v) => {
+      const i = v.volumeInfo!;
+      return {
+        source: "google" as const,
+        source_id: v.id,
+        title: clean(i.title, 300),
+        author: clean(i.authors?.slice(0, 2).join(", "), 200),
+        pages: i.pageCount && i.pageCount < 20000 ? i.pageCount : null,
+        cover_url: googleCover(i.imageLinks?.thumbnail ?? i.imageLinks?.smallThumbnail),
+        genre: genreFrom(i.categories),
+      };
+    });
+}
+
+/**
+ * Searches Open Library first. Google Books fills the gaps: when Open Library
+ * finds little, or finds books without a cover, Google's matches and covers
+ * are used. Either catalogue failing on its own is fine; both failing throws.
+ */
+export async function searchBooks(q: string, signal: AbortSignal): Promise<Found[]> {
+  let ol: Found[] = [];
+  let olFailed = false;
+  try {
+    ol = await searchOpenLibrary(q, signal);
+  } catch (e) {
+    if (signal.aborted) throw e;
+    olFailed = true;
+  }
+
+  const coverless = ol.filter((b) => !b.cover_url).length;
+  const needGoogle = olFailed || ol.length < 5 || coverless > ol.length / 3;
+  let gb: Found[] = [];
+  if (needGoogle) {
+    try {
+      gb = await searchGoogle(q, signal);
+    } catch (e) {
+      if (signal.aborted) throw e;
+      if (olFailed) throw new Error("Both catalogues failed");
+    }
+  }
+
+  // Borrow Google's cover (and page count) for Open Library books that lack one.
+  const gbByKey = new Map(gb.map((b) => [key(b), b]));
+  const merged = ol.map((b) => {
+    const g = gbByKey.get(key(b));
+    return g ? { ...b, cover_url: b.cover_url ?? g.cover_url, pages: b.pages ?? g.pages, genre: b.genre ?? g.genre } : b;
+  });
+  const seen = new Set(merged.map(key));
+  for (const g of gb) {
+    if (seen.has(key(g))) continue;
+    seen.add(key(g));
+    merged.push(g);
+  }
+
+  // Books with covers first, keeping each catalogue's own ranking otherwise.
+  return merged.map((b, i) => ({ b, i })).sort((x, y) => Number(!x.b.cover_url) - Number(!y.b.cover_url) || x.i - y.i).map((x) => x.b).slice(0, 20);
+}
+
+export const pct = (page: number, pages: number | null) => (pages ? Math.min(100, Math.round((page / pages) * 100)) : 0);
+
+/** Books finished this calendar year, for the goal. */
+export function finishedThisYear(shelf: ShelfEntry[] | null) {
+  if (!shelf?.length) return 0; // also keeps the clock out of the pre-built page
+  const y = new Date().getFullYear();
+  return shelf.filter((e) => e.status === "read" && e.finished_at && new Date(e.finished_at).getFullYear() === y).length;
+}

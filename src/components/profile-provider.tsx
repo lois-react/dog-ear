@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, use, useCallback, useEffect, useState, type ReactNode } from "react";
+import { Suspense, createContext, use, useCallback, useEffect, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { PROFILE_COLUMNS, type Profile } from "@/lib/profile";
@@ -26,8 +26,6 @@ export function useProfile() {
  */
 export function ProfileProvider({ children }: { children: ReactNode }) {
   const supabase = supabaseBrowser();
-  const router = useRouter();
-  const pathname = usePathname();
   const [profile, setProfile] = useState<Profile | null>(null);
 
   useEffect(() => {
@@ -53,13 +51,6 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
     };
   }, [supabase]);
 
-  // Welcome step until a username is chosen.
-  useEffect(() => {
-    if (!profile) return;
-    if (!profile.username && pathname !== "/welcome") router.replace("/welcome");
-    if (profile.username && pathname === "/welcome") router.replace("/");
-  }, [profile, pathname, router]);
-
   const updateProfile = useCallback<Ctx["updateProfile"]>(
     async (patch) => {
       if (!profile) return { error: { message: "Not loaded yet" } };
@@ -81,5 +72,24 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
     window.location.replace("/signin");
   }, [supabase]);
 
-  return <ProfileContext value={{ profile, updateProfile, signOut }}>{children}</ProfileContext>;
+  return (
+    <ProfileContext value={{ profile, updateProfile, signOut }}>
+      {children}
+      <Suspense fallback={null}>
+        <WelcomeGate profile={profile} />
+      </Suspense>
+    </ProfileContext>
+  );
+}
+
+/** Welcome step until a username is chosen. */
+function WelcomeGate({ profile }: { profile: Profile | null }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  useEffect(() => {
+    if (!profile) return;
+    if (!profile.username && pathname !== "/welcome") router.replace("/welcome");
+    if (profile.username && pathname === "/welcome") router.replace("/");
+  }, [profile, pathname, router]);
+  return null;
 }
