@@ -21,11 +21,9 @@ Go to **Authentication**, then:
 - **URL Configuration**
   - **Site URL:** your live address, for example `https://dog-ear.vercel.app`.
   - **Redirect URLs:** add `https://dog-ear.vercel.app/auth/callback`, using your real address, and `http://localhost:3000/auth/callback`.
-- **Emails → Templates**
-  - **Magic Link:** set the subject to `Your Dog-ear sign-in code`, then paste in the contents of `supabase/templates/magic_link.html`.
-  - **Confirm signup:** set the subject to `Welcome to Dog-ear`, then paste in the contents of `supabase/templates/confirmation.html`.
-
-  These templates put a sign-in code in the email as well as the link. The code matters on iPhone: someone who added Dog-ear to their home screen can type the code into the app, because tapping the link would open Safari instead.
+- **Emails → Templates:** leave these on Supabase's defaults for now. Supabase only lets you edit them once a custom email service (SMTP) is connected, which is a later decision.
+  - Until then, the default email holds a sign-in link only. The app asks for links that work in any browser, so the link works even when it opens in a different app or on a different device from the one that asked for it.
+  - `supabase/templates/` holds Dog-ear-styled emails ready for when custom SMTP is set up. They add a code people can type in, so iPhone home-screen users can sign in without leaving the app.
 - **Sign In / Providers → Google:** optional; see "Google sign-in" below.
 
 ### 3. Vercel
@@ -71,7 +69,7 @@ npx tsc --noEmit && npm run lint && npm run build
 | Path | What it is |
 | --- | --- |
 | `src/app/signin` | Sign in / sign up (email link or code, Google) |
-| `src/app/auth/callback` | Where the email link and Google land |
+| `src/app/auth/callback` | Where the email link and Google land; saves the session |
 | `src/app/(signed-in)/welcome` | First-time step: name and username |
 | `src/app/(signed-in)/(tabs)` | Home, Discover, Shelf and You, with the tab bar |
 | `src/components` | Shared pieces: top bar, tab bar, covers, avatars, sheets, icons |

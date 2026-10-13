@@ -2,62 +2,56 @@
 
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { supabaseBrowser } from "@/lib/supabase/client";
+import { supabaseBrowser, supabaseEmailLinkSender } from "@/lib/supabase/client";
 import { Cover } from "@/components/cover";
 import { FormError } from "@/components/form";
 import { IconLock } from "@/components/icons";
+import { useUi } from "@/components/ui";
 
-type Step = { kind: "email" } | { kind: "code"; email: string };
+type Step = { kind: "email" } | { kind: "sent"; email: string; homeScreenApp: boolean };
 
 /**
- * Sign in or sign up in one place: email (magic link or 6-digit code) or Google.
+ * Sign in or sign up in one place: an emailed sign-in link, or Google.
  * The prototype has no sign-in screen, so this one is built only from its
  * parts: the dark hero card, real covers, the locked-note chip, fields and buttons.
  */
 export default function SignInPage() {
   const supabase = supabaseBrowser();
+  const { toast } = useUi();
   const [step, setStep] = useState<Step>({ kind: "email" });
   const [email, setEmail] = useState("");
-  const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const redirectTo = () => `${window.location.origin}/auth/callback`;
 
-  async function sendLink(e: React.FormEvent) {
-    e.preventDefault();
-    const clean = email.trim().toLowerCase();
-    if (!/^\S+@\S+\.\S+$/.test(clean)) return setError("Enter your email address.");
+  async function send(address: string) {
     setBusy(true);
     setError(null);
-    const { error } = await supabase.auth.signInWithOtp({
-      email: clean,
+    const { error } = await supabaseEmailLinkSender().auth.signInWithOtp({
+      email: address,
       options: { emailRedirectTo: redirectTo(), shouldCreateUser: true },
     });
     setBusy(false);
     if (error) {
-      return setError(
+      setError(
         error.status === 429
-          ? "Too many emails sent. Wait a minute and try again."
+          ? "Too many sign-in emails were sent. Wait a few minutes and try again."
           : "Couldn't send the email. Check the address and try again.",
       );
+      return false;
     }
-    setCode("");
-    setStep({ kind: "code", email: clean });
+    return true;
   }
 
-  async function verify(e: React.FormEvent) {
+  async function sendLink(e: React.FormEvent) {
     e.preventDefault();
-    if (step.kind !== "code") return;
-    if (!/^\d{6,8}$/.test(code)) return setError("Enter the code from the email.");
-    setBusy(true);
-    setError(null);
-    const { error } = await supabase.auth.verifyOtp({ email: step.email, token: code, type: "email" });
-    if (error) {
-      setBusy(false);
-      return setError("That code didn't work. Check it, or send a new one.");
-    }
-    window.location.replace("/");
+    const clean = email.trim().toLowerCase();
+    if (!/^\S+@\S+\.\S+$/.test(clean)) return setError("Enter your email address.");
+    if (!(await send(clean))) return;
+    // Opened from the home screen? On iPhone the emailed link opens in Safari instead.
+    const homeScreenApp = window.matchMedia("(display-mode: standalone)").matches;
+    setStep({ kind: "sent", email: clean, homeScreenApp });
   }
 
   async function google() {
@@ -124,30 +118,19 @@ export default function SignInPage() {
         <>
           <h1 className="mt-6 text-[28px] leading-[1.1] tracking-[-0.025em]">Check your email</h1>
           <p className="mt-1.5 text-[13px] text-muted">
-            We sent a sign-in link to <b className="font-semibold text-ink">{step.email}</b>. Tap it on this phone, or type the
-            code from the email here.
+            We sent a sign-in link to <b className="font-semibold text-ink">{step.email}</b>. Open the email and tap the link
+            to sign in. It can take a minute to arrive, so check your spam folder too.
           </p>
+          {step.homeScreenApp && (
+            <p className="mt-3 rounded-2xl bg-card px-4 py-3 text-[13px] text-muted">
+              On iPhone, the link opens Dog-ear in Safari rather than this home screen app. Signing in there works the same.
+            </p>
+          )}
 
-          <form onSubmit={verify} noValidate>
-            <label className="field-label" htmlFor="code">
-              Code
-            </label>
-            <input
-              id="code"
-              className="field text-center text-2xl font-bold tracking-[0.3em]"
-              type="text"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              maxLength={8}
-              placeholder="Code"
-              value={code}
-              onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 8))}
-            />
-            <FormError message={error} />
-            <button type="submit" className="btn mt-4" disabled={busy}>
-              {busy ? "Signing in…" : "Sign in"}
-            </button>
-          </form>
+          <FormError message={error} />
+          <button type="button" className="btn mt-5" disabled={busy} onClick={async () => (await send(step.email)) && toast("Sent again")}>
+            {busy ? "Sending…" : "Send the link again"}
+          </button>
 
           <div className="mt-2 text-center">
             <button
@@ -172,7 +155,7 @@ function LinkError() {
   const failed = useSearchParams().get("error");
   if (!failed) return null;
   return (
-    <FormError message="That sign-in link didn't work. It may have expired, or been opened in a different browser. Try again below." />
+    <FormError message="That sign-in link didn't work. Each link works once and expires after an hour. Send yourself a new one below." />
   );
 }
 
