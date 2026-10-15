@@ -92,7 +92,17 @@ function redirect(request: NextRequest, from: NextResponse, to: string) {
 
 export const config = {
   matcher: [
-    // Everything except static files, icons and the PWA files.
-    "/((?!_next/static|_next/image|_vercel|api/cover|api/catalogue|favicon.ico|icons/|covers/|manifest.webmanifest|sw.js|offline.html|reader/|.*\\.(?:png|jpg|jpeg|svg|webp|ico|woff2?)$).*)",
+    {
+      // Everything except static files, icons and the PWA files.
+      source:
+        "/((?!_next/static|_next/image|_vercel|api/cover|api/catalogue|favicon.ico|icons/|brand/|covers/|manifest.webmanifest|sw.js|offline.html|reader/|.*\\.(?:png|jpg|jpeg|svg|webp|ico|woff2?)$).*)",
+      // Moving between pages inside the app (and getting them ready) skips this
+      // step: you're already in, and the database checks every request itself.
+      // Opening the app or a link from outside still goes through it.
+      missing: [
+        { type: "header", key: "rsc" },
+        { type: "header", key: "next-router-prefetch" },
+      ],
+    },
   ],
 };

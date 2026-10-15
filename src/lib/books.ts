@@ -137,6 +137,55 @@ async function searchOpenLibrary(q: string, signal: AbortSignal): Promise<Found[
     }));
 }
 
+/**
+ * Discover's catalogue rows: recent, popular books in English. Open Library
+ * is asked for books first published since 2010, most read first; only if
+ * there aren't enough does it widen to older ones. Study guides, summaries
+ * and box sets are left out, and no author fills the row on their own.
+ */
+export async function discoverBooks(q: string, signal: AbortSignal): Promise<Found[]> {
+  const ask = async (since: number | null) => {
+    const url = new URL("https://openlibrary.org/search.json");
+    url.searchParams.set("q", `${q} language:eng${since ? ` first_publish_year:[${since} TO *]` : ""}`);
+    url.searchParams.set("sort", "readinglog");
+    url.searchParams.set("limit", "40");
+    url.searchParams.set("fields", "key,title,author_name,cover_i,number_of_pages_median,subject,first_publish_year");
+    const res = await fetch(url, { signal });
+    if (!res.ok) throw new Error(`Open Library ${res.status}`);
+    const data: { docs?: (OlDoc & { first_publish_year?: number })[] } = await res.json();
+    return data.docs ?? [];
+  };
+  const skip = /study guide|summary|sparknotes|cliffsnotes|workbook|box set|boxed set|collection set|teacher|analysis of/i;
+  const pick = (docs: (OlDoc & { first_publish_year?: number })[]) => {
+    const perAuthor = new Map<string, number>();
+    const out: Found[] = [];
+    for (const d of docs) {
+      if (!d.title || !d.cover_i || skip.test(d.title)) continue;
+      const who = d.author_name?.[0] ?? "";
+      const n = perAuthor.get(who) ?? 0;
+      if (who && n >= 2) continue;
+      perAuthor.set(who, n + 1);
+      out.push({
+        source: "openlibrary",
+        source_id: d.key.replace("/works/", ""),
+        title: clean(d.title, 300),
+        author: clean(d.author_name?.slice(0, 2).join(", "), 200),
+        pages: d.number_of_pages_median && d.number_of_pages_median < 20000 ? d.number_of_pages_median : null,
+        cover_url: `https://covers.openlibrary.org/b/id/${d.cover_i}-L.jpg`,
+        genre: genreFrom(d.subject),
+        subjects: subjectsFrom(d.subject),
+      });
+    }
+    return out;
+  };
+  let found = pick(await ask(2010));
+  if (found.length < 8) {
+    const seen = new Set(found.map(key));
+    found = [...found, ...pick(await ask(1995)).filter((b) => !seen.has(key(b)))];
+  }
+  return found.slice(0, 15);
+}
+
 /** Google's cover links: force https, drop the page-curl effect, ask for a sharper size. */
 function googleCover(link?: string) {
   if (!link) return null;

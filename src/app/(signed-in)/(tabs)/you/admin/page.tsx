@@ -76,7 +76,19 @@ export default function AdminPage() {
         <Empty className="mt-6">This page is only for {APP_NAME}&apos;s admin.</Empty>
       </>
     );
-  if (!overview) return <TogetherHeader kicker="You" title="Admin" />;
+  // Show the page straight away; the numbers fill in when they arrive.
+  if (!overview)
+    return (
+      <>
+        <TogetherHeader kicker="Only you can see this" title="Admin" />
+        <SystemCheck />
+        <div className="mt-4 grid grid-cols-2 gap-2.5" aria-hidden="true">
+          {Array.from({ length: 6 }, (_, i) => (
+            <div key={i} className="h-[74px] animate-pulse rounded-[18px] bg-soft" />
+          ))}
+        </div>
+      </>
+    );
 
   const project = SUPABASE_URL.match(/^https:\/\/([a-z0-9]+)\.supabase\.co/)?.[1];
   const stats: [string, number, string?][] = [

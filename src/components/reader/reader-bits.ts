@@ -41,6 +41,10 @@ export type ReaderApi = {
   anchorAt: (x: number, y: number) => { cfi: string; x: number; y: number } | null;
   /** The book area's size and margins right now. */
   frame: () => { w: number; h: number; left: number; right: number; spread: boolean };
+  /** Whether a spot in the book is on the page(s) showing now. */
+  onPage: (cfi: string) => boolean;
+  /** Where the page on screen starts, for a dog-ear. */
+  here: () => { cfi: string; share: number | null; chapter: string | null; excerpt: string } | null;
   /** A short description of the current layout; ink drawn in another layout shows as a sketch. */
   layout: () => string;
 };

@@ -236,3 +236,103 @@ export async function badgeCard(b: { name: string; title: string; month: string;
   x.fillText(APP_WORDMARK, cx, H - 110);
   return c;
 }
+
+/**
+ * Tab map: the edge of your book, with your coloured tabs sticking out where
+ * you highlighted (pink swoon, yellow funny, blue sad, green quotable,
+ * purple plot twist), for Instagram stories.
+ */
+export async function tabMapCard(m: {
+  title: string;
+  author: string;
+  cover: string | null;
+  tabs: { at: number; colour: string }[];
+  legend: { label: string; colour: string; count: number }[];
+}) {
+  const { c, x } = canvas();
+  await fonts();
+  const img = await loadImg(coverSrc(m.cover));
+  x.fillStyle = "#EFE9DF";
+  x.fillRect(0, 0, W, H);
+  x.textAlign = "left";
+  x.fillStyle = "#6E675C";
+  x.font = "400 34px Poppins, sans-serif";
+  x.fillText("My tab map", 90, 150);
+  x.fillStyle = "#111";
+  x.font = "700 62px Poppins, sans-serif";
+  let y = 235;
+  for (const l of wrap(x, m.title, 640).slice(0, 2)) {
+    x.fillText(l, 90, y);
+    y += 74;
+  }
+  x.fillStyle = "#6E675C";
+  x.font = "400 34px Poppins, sans-serif";
+  if (m.author) x.fillText(m.author, 90, y + 4);
+  drawCover(x, img, W - 90 - 190, 110, 190, 285, m.title);
+
+  // The book's fore-edge: a block of pages, top to bottom is start to end.
+  const bx = 300;
+  const bw = 380;
+  const top = 520;
+  const bh = 1100;
+  x.fillStyle = "#FFFDF9";
+  roundRect(x, bx, top, bw, bh, 18);
+  x.fill();
+  x.strokeStyle = "rgba(60,45,20,.12)";
+  x.lineWidth = 2;
+  for (let i = 1; i < 60; i++) {
+    const ly = top + (bh * i) / 60;
+    x.beginPath();
+    x.moveTo(bx + 14, ly);
+    x.lineTo(bx + bw - 14, ly);
+    x.stroke();
+  }
+  // Tabs, alternating sides a little so close ones don't hide each other.
+  const tabs = [...m.tabs].sort((a, b) => a.at - b.at);
+  tabs.forEach((t, i) => {
+    const ty = top + 10 + (bh - 46) * Math.min(1, Math.max(0, t.at));
+    const right = i % 2 === 0;
+    x.fillStyle = t.colour;
+    roundRect(x, right ? bx + bw - 12 : bx - 64, ty, 76, 34, 8);
+    x.fill();
+  });
+  x.font = "400 28px Poppins, sans-serif";
+  x.fillStyle = "#6E675C";
+  x.fillText("Start", bx + bw + 90, top + 20);
+  x.fillText("End", bx + bw + 90, top + bh);
+
+  // What the colours mean, and how many of each.
+  let ly = top + bh + 120;
+  let lx = 90;
+  x.font = "600 30px Poppins, sans-serif";
+  for (const g of m.legend.filter((l) => l.count)) {
+    const label = `${g.label} ${g.count}`;
+    const w = x.measureText(label).width + 70;
+    if (lx + w > W - 90) {
+      lx = 90;
+      ly += 56;
+    }
+    x.fillStyle = g.colour;
+    x.beginPath();
+    x.arc(lx + 14, ly - 10, 14, 0, Math.PI * 2);
+    x.fill();
+    x.fillStyle = "#111";
+    x.fillText(label, lx + 38, ly);
+    lx += w + 20;
+  }
+  x.textAlign = "center";
+  x.fillStyle = "#111";
+  x.font = "600 30px Poppins, sans-serif";
+  x.fillText(APP_WORDMARK, W / 2, H - 90);
+  return c;
+}
+
+function roundRect(x: CanvasRenderingContext2D, rx: number, ry: number, rw: number, rh: number, r: number) {
+  x.beginPath();
+  x.moveTo(rx + r, ry);
+  x.arcTo(rx + rw, ry, rx + rw, ry + rh, r);
+  x.arcTo(rx + rw, ry + rh, rx, ry + rh, r);
+  x.arcTo(rx, ry + rh, rx, ry, r);
+  x.arcTo(rx, ry, rx + rw, ry, r);
+  x.closePath();
+}

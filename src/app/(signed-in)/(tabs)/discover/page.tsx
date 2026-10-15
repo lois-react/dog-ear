@@ -53,7 +53,7 @@ export default function DiscoverPage() {
 
   return (
     <>
-      <TopBar />
+      <TopBar search />
       <PageTitle title="Discover" sub="Find your next read by how you want to feel." />
 
       <button

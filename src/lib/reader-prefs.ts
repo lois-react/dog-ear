@@ -21,6 +21,8 @@ export type ReaderPrefs = {
   margins: Margins;
   /** On tablets, keep a wide margin on the side for your notes. */
   marginNotes: boolean;
+  /** A soft paper sound when turning pages. */
+  sounds: boolean;
 };
 
 /** Colours for the page and for the controls around it. */
@@ -92,7 +94,7 @@ function defaults(): ReaderPrefs {
     const old = Number(localStorage.getItem(OLD_SIZE_KEY));
     if (old >= SIZE_MIN && old <= SIZE_MAX) size = old;
   } catch {}
-  return { turn: "curl", theme: dark ? "night" : "paper", font: "literata", size, spacing: "normal", margins: "normal", marginNotes: true };
+  return { turn: "curl", theme: dark ? "night" : "paper", font: "literata", size, spacing: "normal", margins: "normal", marginNotes: true, sounds: false };
 }
 
 function valid(p: Partial<ReaderPrefs>, d: ReaderPrefs): ReaderPrefs {
@@ -104,6 +106,7 @@ function valid(p: Partial<ReaderPrefs>, d: ReaderPrefs): ReaderPrefs {
     spacing: p.spacing && p.spacing in SPACING ? p.spacing : d.spacing,
     margins: p.margins && p.margins in MARGINS ? p.margins : d.margins,
     marginNotes: typeof p.marginNotes === "boolean" ? p.marginNotes : d.marginNotes,
+    sounds: typeof p.sounds === "boolean" ? p.sounds : d.sounds,
   };
 }
 

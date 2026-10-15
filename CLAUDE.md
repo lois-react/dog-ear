@@ -54,7 +54,7 @@ When the user's page moves past a locked note (via the page slider, the Update p
 
 Build in phases. Finish and test each phase before starting the next, and show Lois what changed at the end of each one. Push to GitHub (`lois-react/dog-ear`) after each phase.
 
-1. **Foundation** (done): project setup, theme tokens, fonts, light and dark mode, tab bar, top bar (avatar + greeting left, search and bell right), sign in / sign up, profile.
+1. **Foundation** (done): project setup, theme tokens, fonts, light and dark mode, tab bar, top bar (avatar + greeting left, bell right; the search button only on Discover, at Lois's request), sign in / sign up, profile.
 2. **Books and shelf** (done): search (Open Library + Google Books fallback), manual add with cover photo, book page with immersive cover header, statuses including DNF, Update page sheet with +5/+10/+25/+50, Shelf with genre chips and frosted pockets. Better coverage of Nigerian titles is still to revisit.
 3. **Notes and friends** (done): add quote / thought / voice note, notes list on book page with the "You're on p. X" marker, the spoiler rule, friends (invite by link and username), friends' notes swipe deck on Home, likes, replies, Read together invites.
 4. **Habits and stats** (done): reading session timer with rain / fireplace / silence sounds, streak, yearly goal ring, last-7-days stats, 12-week reading calendar, You tab, Appearance setting.

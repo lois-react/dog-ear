@@ -11,6 +11,7 @@ import { themeBootScript } from "@/lib/theme";
 import { UiProvider } from "@/components/ui";
 import { RegisterServiceWorker } from "@/components/register-sw";
 import { NavTracker } from "@/components/close-button";
+import { NavProgress } from "@/components/nav-progress";
 import { Suspense } from "react";
 import { Analytics } from "@vercel/analytics/next";
 import { APP_DESCRIPTION, APP_NAME, APP_TAGLINE } from "@/config/app";
@@ -52,6 +53,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <Analytics />
         <Suspense fallback={null}>
           <NavTracker />
+          <NavProgress />
         </Suspense>
       </body>
     </html>

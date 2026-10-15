@@ -10,7 +10,8 @@ import { SearchSheet } from "./book-sheets";
 import { ActivitySheet, useUnread } from "./activity";
 
 /** Avatar and greeting on the left, search and activity on the right (prototype .tb). */
-export function TopBar() {
+/** Avatar and greeting, the bell, and (on Discover only) search. */
+export function TopBar({ search = false }: { search?: boolean }) {
   const { profile } = useProfile();
   const { openSheet } = useUi();
   const unread = useUnread();
@@ -27,9 +28,11 @@ export function TopBar() {
           <span className="block truncate text-[15px] leading-[1.25] font-semibold">{first}</span>
         </span>
       </Link>
-      <IconButton label="Search books" onClick={() => openSheet(<SearchSheet />)}>
-        <IconSearch className="h-[19px] w-[19px]" />
-      </IconButton>
+      {search && (
+        <IconButton label="Search books" onClick={() => openSheet(<SearchSheet />)}>
+          <IconSearch className="h-[19px] w-[19px]" />
+        </IconButton>
+      )}
       <IconButton label={unread ? `Activity, ${unread} new` : "Activity"} onClick={() => openSheet(<ActivitySheet />)}>
         <IconBell className="h-[19px] w-[19px]" />
         {unread > 0 && <span className="absolute top-2 right-[9px] h-2 w-2 rounded-full border-2 border-card bg-alert" />}

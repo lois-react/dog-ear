@@ -1,9 +1,9 @@
 import { type NextRequest } from "next/server";
-import { searchBooks } from "@/lib/books";
+import { discoverBooks } from "@/lib/books";
 
 /**
  * Catalogue search for Discover's rows (for example "African writers &
- * stories"). The same rows are asked for by many readers, so the answer is
+ * stories"): recent, popular books (see discoverBooks). The same rows are asked for by many readers, so the answer is
  * kept in Vercel's cache for a day: only the first person waits on Open
  * Library and Google Books.
  */
@@ -13,7 +13,7 @@ export async function GET(request: NextRequest) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 9000);
   try {
-    const found = (await searchBooks(q, ctrl.signal)).filter((f) => f.cover_url).slice(0, 15);
+    const found = await discoverBooks(q, ctrl.signal);
     return Response.json(found, {
       headers: {
         "cache-control": "public, max-age=3600",

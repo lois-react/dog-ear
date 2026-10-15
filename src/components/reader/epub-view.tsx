@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Book as EpubBook, Rendition, Contents, NavItem } from "epubjs";
 import { MARGINS, NOTE_MARGIN, THEMES, bookCss, type ReaderPrefs } from "@/lib/reader-prefs";
 import { curl, toPath, toPoints, type Pt, type Rect } from "./curl-geometry";
+import { playPageTurn } from "@/lib/page-sound";
 import type { MarkSpec, ReaderApi, ReaderHandlers, SearchHit, TocItem } from "./reader-bits";
 
 type Dir = "next" | "prev";
@@ -95,6 +96,7 @@ export function EpubView({
     },
     frame: 0,
     selectedAt: 0, // when text was last selected (a tap right after is clearing it, not turning)
+    compare: null as null | ((a: string, b: string) => number),
     lastSelection: "" as string | undefined,
   });
 
@@ -107,7 +109,10 @@ export function EpubView({
     const s = st.current;
     let cancelled = false;
     (async () => {
-      const ePub = (await import("epubjs")).default;
+      const mod = await import("epubjs");
+      const ePub = mod.default;
+      const cfi = new mod.EpubCFI();
+      s.compare = (a: string, b: string) => cfi.compare(a, b);
       const book = ePub(await file.arrayBuffer());
       if (cancelled) return book.destroy();
       s.book = book;
@@ -500,6 +505,7 @@ export function EpubView({
     const s = st.current;
     const a = s.a;
     if (!a) return;
+    if (p.current.sounds) playPageTurn();
     await (dir === "next" ? a.next() : a.prev());
     // Let the new page paint before uncovering it.
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
@@ -517,6 +523,7 @@ export function EpubView({
     const a = s.a;
     if (!a || s.busy) return;
     if (mode === "scroll" || reducedMotion() || blocked(dir)) {
+      if (p.current.sounds && mode !== "scroll" && !blocked(dir)) playPageTurn();
       if (dir === "next") a.next();
       else a.prev();
       return;
@@ -740,6 +747,33 @@ export function EpubView({
         left: cs ? parseFloat(cs.paddingLeft) : 0,
         right: cs ? parseFloat(cs.paddingRight) : 0,
         spread: (b?.width ?? 0) >= SPREAD_WIDTH && mode === "pages",
+      };
+    },
+    onPage: (cfi: string) => {
+      const s = st.current;
+      const loc = s.loc;
+      if (!loc || !s.compare) return false;
+      try {
+        return s.compare(cfi, loc.start.cfi) >= 0 && s.compare(cfi, loc.end.cfi) <= 0;
+      } catch {
+        return false;
+      }
+    },
+    here: () => {
+      const s = st.current;
+      const loc = s.loc;
+      if (!loc || !s.book) return null;
+      let excerpt = "";
+      try {
+        const r = (s.a as unknown as { getRange: (c: string) => Range | null })?.getRange(loc.start.cfi);
+        const node = r?.startContainer;
+        excerpt = (node?.textContent ?? "").slice(r?.startOffset ?? 0).replace(/\s+/g, " ").trim().slice(0, 140);
+      } catch {}
+      return {
+        cfi: loc.start.cfi,
+        share: s.mapped ? s.book.locations.percentageFromCfi(loc.start.cfi) : null,
+        chapter: chapterOf(loc.start.href),
+        excerpt,
       };
     },
     layout: () => {
