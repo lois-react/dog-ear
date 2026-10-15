@@ -94,6 +94,8 @@ export function EpubView({
       canTurn: boolean;
     },
     frame: 0,
+    selectedAt: 0, // when text was last selected (a tap right after is clearing it, not turning)
+    lastSelection: "" as string | undefined,
   });
 
   const mode = prefs.turn === "scroll" ? "scroll" : "pages";
@@ -141,6 +143,28 @@ export function EpubView({
 
     function styleRendition(r: Rendition) {
       r.hooks.content.register((c: Contents) => {
+        // Watch the selection ourselves: iPhone doesn't always announce it to the library.
+        let timer = 0;
+        c.document.addEventListener("selectionchange", () => {
+          if (r !== s.a) return;
+          const now = c.window.getSelection();
+          if (now && !now.isCollapsed) s.selectedAt = Date.now();
+          else s.lastSelection = ""; // cleared: the same words can be picked again
+          window.clearTimeout(timer);
+          timer = window.setTimeout(() => {
+            const sel = c.window.getSelection();
+            if (!sel || sel.isCollapsed || !sel.rangeCount) return;
+            const text = sel.toString().replace(/\s+/g, " ").trim();
+            if (!text) return;
+            let cfi: string | undefined;
+            try {
+              cfi = c.cfiFromRange(sel.getRangeAt(0));
+            } catch {}
+            if (cfi === s.lastSelection) return;
+            s.lastSelection = cfi ?? text;
+            h.current.onSelect(text, () => c.window.getSelection()?.removeAllRanges(), cfi);
+          }, 350);
+        });
         const link = c.document.createElement("link");
         link.rel = "stylesheet";
         link.href = `${location.origin}/reader/fonts.css`;
@@ -202,6 +226,11 @@ export function EpubView({
       });
       a.on("click", (e: MouseEvent) => {
         if (selecting(e.view as Window | null)) return;
+        // Just had text selected: this tap clears it, nothing else.
+        if (Date.now() - s.selectedAt < 900) {
+          s.lastSelection = "";
+          return;
+        }
         // A long press is for selecting words, never a tap.
         if (touchMs > 450 && Date.now() - st0 < 2000) return;
         const fr = ((e.view as Window | null)?.frameElement as HTMLElement | null)?.getBoundingClientRect();
@@ -212,16 +241,11 @@ export function EpubView({
         // A quick tap near the sides turns the page; the middle shows the controls.
         const b = box.current?.getBoundingClientRect();
         const rel = b ? (x - b.left) / b.width : 0.5;
-        if (mode === "pages" && rel < 0.2) turn("prev");
-        else if (mode === "pages" && rel > 0.8) turn("next");
+        if (mode === "pages" && rel < 0.15) turn("prev");
+        else if (mode === "pages" && rel > 0.85) turn("next");
         else h.current.onToggleChrome();
       });
       a.on("keyup", onKey);
-      a.on("selected", async (cfiRange: string, contents: Contents) => {
-        const range = await s.book?.getRange(cfiRange);
-        const text = range?.toString().replace(/\s+/g, " ").trim();
-        if (text) h.current.onSelect(text, () => contents.window.getSelection()?.removeAllRanges(), cfiRange);
-      });
       a.on("relocated", (loc: Loc) => {
         s.loc = loc;
         s.cfi = loc.start.cfi;
@@ -566,6 +590,7 @@ export function EpubView({
       // A tap: on a note in the margin or a highlight near the edge, open that; otherwise turn.
       // Holding still for a while isn't a tap, so it doesn't turn the page.
       if (tapThrough(e.clientX, e.clientY) || !d.canTurn || performance.now() - d.t0 > 450) return;
+      if (Date.now() - s.selectedAt < 900) return; // clearing a selection, not turning
       return void turn(d.dir);
     }
     const page = turningPage(d.dir);
@@ -597,11 +622,12 @@ export function EpubView({
     marginTap.current = null;
     if (!m || e.target !== topLayer.current || penMode) return;
     if (performance.now() - m.t > 450 || Math.hypot(e.clientX - m.x, e.clientY - m.y) > 10) return;
+    if (Date.now() - st.current.selectedAt < 900) return; // clearing a selection, not turning
     if (tapThrough(e.clientX, e.clientY)) return;
     const b = box.current!.getBoundingClientRect();
     const rel = (e.clientX - b.left) / b.width;
-    if (mode === "pages" && rel < 0.2) turn("prev");
-    else if (mode === "pages" && rel > 0.8) turn("next");
+    if (mode === "pages" && rel < 0.15) turn("prev");
+    else if (mode === "pages" && rel > 0.85) turn("next");
     else h.current.onToggleChrome();
   }
 
