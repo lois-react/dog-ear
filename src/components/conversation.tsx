@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { Avatar } from "./avatar";
 import { Section } from "./bits";
 import { IconLock } from "./icons";
+import { useUi } from "./ui";
 import { personOf } from "./together-bits";
 import { pointLabel } from "@/lib/books";
 import { ago } from "@/lib/notes";
-import type { ClubPost, Member } from "@/lib/together";
+import type { ClubPost, Member, PostComment } from "@/lib/together";
 
 /** A message or post: the same shape for clubs and buddy reads. */
 export type Said = ClubPost;
@@ -37,6 +38,8 @@ export function Conversation({
   onDelete,
   onRefresh,
   moderate,
+  onEdit,
+  social,
 }: {
   items: Said[] | null;
   people: Member[];
@@ -47,6 +50,10 @@ export function Conversation({
   onRefresh: () => void;
   /** Club admins and moderators: pin posts, post announcements, remove anyone's post. */
   moderate?: { onPin: (id: string, pin: boolean) => Promise<void>; onAnnounce: (text: string) => Promise<string | null> };
+  /** Change the words of your own post. */
+  onEdit?: (id: string, text: string) => Promise<string | null>;
+  /** Likes and comments (book clubs). */
+  social?: Social;
 }) {
   const [announce, setAnnounce] = useState(false);
   const [view, setView] = useState<View>("chat");
@@ -100,7 +107,7 @@ export function Conversation({
   };
 
   return (
-    <>
+    <Actions value={{ me, onDelete, onEdit, moderate, social, people, mode }}>
       <Section
         title={view === "chat" ? "Chat" : "Discussion"}
         note={
@@ -121,14 +128,14 @@ export function Conversation({
         }
       />
 
-      {items && <Pinned items={items} me={me} name={name} moderate={moderate} onDelete={onDelete} />}
+      {items && <Pinned items={items} name={name} />}
 
       {!items ? (
         <div className="h-24 animate-pulse rounded-[22px] bg-soft" aria-hidden="true" />
       ) : view === "chat" ? (
-        <ChatView items={items.filter((x) => !x.pinned)} all={all} onAll={() => setAll(true)} people={people} me={me} mode={mode} onDelete={onDelete} name={name} moderate={moderate} />
+        <ChatView items={items.filter((x) => !x.pinned)} all={all} onAll={() => setAll(true)} people={people} me={me} mode={mode} name={name} />
       ) : (
-        <ChapterView items={items.filter((x) => !x.pinned)} people={people} me={me} mode={mode} onDelete={onDelete} name={name} moderate={moderate} />
+        <ChapterView items={items.filter((x) => !x.pinned)} people={people} mode={mode} name={name} />
       )}
       <div ref={end} />
 
@@ -179,7 +186,7 @@ export function Conversation({
           {view === "chapter" ? " Add a chapter number to file it under that chapter." : ""}
         </p>
       </form>
-    </>
+    </Actions>
   );
 }
 
@@ -192,9 +199,7 @@ function ChatView({
   people,
   me,
   mode,
-  onDelete,
   name,
-  moderate,
 }: {
   items: Said[];
   all: boolean;
@@ -202,9 +207,7 @@ function ChatView({
   people: Member[];
   me: string;
   mode: "pages" | "percent";
-  onDelete: (id: string) => Promise<string | null>;
   name: (id: string) => string;
-  moderate?: Moderate;
 }) {
   const sorted = [...items].sort((a, b) => (a.created_at ?? "").localeCompare(b.created_at ?? ""));
   const shown = all ? sorted : sorted.slice(-SHOWN);
@@ -245,8 +248,8 @@ function ChatView({
                     {m.chapter ? ` · ch. ${m.chapter}` : ""}
                     {m.at_page || m.at_percent ? ` · at ${where}` : ""}
                   </span>
-                  {!m.locked && moderate && <PinLink id={m.id} pinned={false} moderate={moderate} />}
-                  {(mine || moderate) && <DeleteLink id={m.id} onDelete={onDelete} label={mine ? "Delete" : "Remove"} />}
+                  {!m.locked && <SocialBar said={m} small />}
+                  <PostMore said={m} small />
                 </span>
               </div>
             </div>
@@ -260,19 +263,13 @@ function ChatView({
 function ChapterView({
   items,
   people,
-  me,
   mode,
-  onDelete,
   name,
-  moderate,
 }: {
   items: Said[];
   people: Member[];
-  me: string;
   mode: "pages" | "percent";
-  onDelete: (id: string) => Promise<string | null>;
   name: (id: string) => string;
-  moderate?: Moderate;
 }) {
   // "General" (no chapter) first, then chapter by chapter; in each, earliest place in the book first.
   const groups = new Map<number | null, Said[]>();
@@ -297,6 +294,7 @@ function ChapterView({
                     {who && <Avatar person={personOf(who)} size={28} />}
                     <span className="flex-1 truncate text-sm font-semibold">{name(p.user_id)}</span>
                     <span className="rounded-full bg-hl px-2.5 py-1 text-[11px] font-semibold">{where}</span>
+                    <PostMore said={p} />
                   </div>
                   {p.locked ? (
                     <div className="relative flex min-h-[70px] flex-col justify-center">
@@ -317,10 +315,7 @@ function ChapterView({
                   {!p.locked && (
                     <div className="flex items-center text-xs text-muted">
                       <span className="flex-1">{p.created_at ? ago(p.created_at) : ""}</span>
-                      {moderate && <PinLink id={p.id} pinned={false} moderate={moderate} />}
-                      {(p.user_id === me || moderate) && (
-                        <DeleteLink id={p.id} onDelete={onDelete} label={p.user_id === me ? "Delete" : "Remove"} />
-                      )}
+                      <SocialBar said={p} />
                     </div>
                   )}
                 </div>
@@ -348,57 +343,276 @@ function Folded({ text, lines = false }: { text: string; lines?: boolean }) {
   );
 }
 
-function DeleteLink({ id, onDelete, label = "Delete" }: { id: string; onDelete: (id: string) => Promise<string | null>; label?: string }) {
-  const [busy, setBusy] = useState(false);
+type Moderate = NonNullable<Parameters<typeof Conversation>[0]["moderate"]>;
+
+const Actions = createContext<{
+  me: string;
+  onDelete: (id: string) => Promise<string | null>;
+  onEdit?: (id: string, text: string) => Promise<string | null>;
+  moderate?: Moderate;
+  social?: Social;
+  people: Member[];
+  mode: "pages" | "percent";
+} | null>(null);
+
+export type Social = {
+  onLike: (id: string, like: boolean) => Promise<void>;
+  comments: (id: string) => Promise<PostComment[] | null>;
+  onComment: (id: string, text: string) => Promise<string | null>;
+  onDeleteComment: (id: string) => Promise<string | null>;
+};
+
+/** The ••• on a post: edit, pin or delete, whichever you're allowed. */
+function PostMore({ said, small = false }: { said: Said; small?: boolean }) {
+  const a = useContext(Actions);
+  const { openSheet } = useUi();
+  if (!a) return null;
+  const mine = said.user_id === a.me;
+  if (!mine && !a.moderate) return null;
   return (
     <button
       type="button"
-      className="linkbtn text-[11px] text-muted"
-      disabled={busy}
-      onClick={async () => {
-        setBusy(true);
-        await onDelete(id);
-        setBusy(false);
-      }}
+      aria-label="Post options"
+      onClick={() => openSheet(<PostMenu said={said} a={a} />)}
+      className={`grid flex-none place-items-center rounded-full text-muted ${small ? "-my-1.5 h-7 w-8" : "-mr-1.5 h-9 w-9"}`}
     >
-      {label}
+      <span className={`${small ? "text-[13px]" : "text-base"} leading-none tracking-[1px]`}>•••</span>
     </button>
   );
 }
 
-type Moderate = NonNullable<Parameters<typeof Conversation>[0]["moderate"]>;
+/** A heart and a comment count under a post (book clubs). */
+function SocialBar({ said, small = false }: { said: Said; small?: boolean }) {
+  const a = useContext(Actions);
+  const { openSheet } = useUi();
+  const [liked, setLiked] = useState(!!said.liked);
+  const [likes, setLikes] = useState(said.likes ?? 0);
+  if (!a?.social) return null;
+  const social = a.social;
+  const size = small ? "h-3.5 w-3.5" : "h-[18px] w-[18px]";
+  return (
+    <span className={`flex items-center ${small ? "gap-2" : "gap-3"}`}>
+      <button
+        type="button"
+        aria-label={liked ? "Unlike" : "Like"}
+        aria-pressed={liked}
+        className={`flex items-center gap-1 ${small ? "" : "py-1"} ${liked ? "text-ink" : ""}`}
+        onClick={async () => {
+          setLiked(!liked);
+          setLikes((n) => n + (liked ? -1 : 1));
+          await social.onLike(said.id, !liked);
+        }}
+      >
+        <svg aria-hidden="true" viewBox="0 0 24 24" className={size} fill={liked ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
+          <path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z" />
+        </svg>
+        {likes > 0 && <span>{likes}</span>}
+      </button>
+      <button
+        type="button"
+        aria-label="Comments"
+        className={`flex items-center gap-1 ${small ? "" : "py-1"}`}
+        onClick={() => openSheet(<CommentsSheet said={said} a={a} />)}
+      >
+        <svg aria-hidden="true" viewBox="0 0 24 24" className={size} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
+          <path d="M4 5h16v11H9l-5 4z" />
+        </svg>
+        {(said.replies ?? 0) > 0 && <span>{said.replies}</span>}
+      </button>
+    </span>
+  );
+}
 
-function PinLink({ id, pinned, moderate }: { id: string; pinned: boolean; moderate: Moderate }) {
+function CommentsSheet({ said, a }: { said: Said; a: NonNullable<React.ContextType<typeof Actions>> }) {
+  const social = a.social!;
+  const [list, setList] = useState<PostComment[] | null>(null);
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const load = () => social.comments(said.id).then((c) => setList(c ?? []));
+  useEffect(() => {
+    social.comments(said.id).then((c) => setList(c ?? []));
+  }, [social, said.id]);
+  const name = (id: string) => {
+    const m = a.people.find((p) => p.user_id === id);
+    return id === a.me ? "You" : m?.name || m?.username || "A member";
+  };
+  return (
+    <>
+      <h3 className="text-xl">Comments</h3>
+      <p className="mt-1 line-clamp-2 text-[13px] text-muted">&ldquo;{said.text}&rdquo;</p>
+      <div className="mt-4 flex flex-col gap-2.5">
+        {!list && <div className="h-16 animate-pulse rounded-[18px] bg-soft" aria-hidden="true" />}
+        {list && !list.length && <p className="py-2 text-sm text-muted">No comments yet. Be the first.</p>}
+        {list?.map((c) => {
+          const who = a.people.find((p) => p.user_id === c.user_id);
+          const where = pointLabel(c.at_page, c.at_percent, c.book_pages, a.mode);
+          const canRemove = c.user_id === a.me || !!a.moderate;
+          return (
+            <div key={c.id} className="flex gap-2.5">
+              {who ? <Avatar person={personOf(who)} size={28} /> : <span className="w-7" />}
+              <div className="min-w-0 flex-1 rounded-[16px] bg-soft px-3.5 py-2.5">
+                <div className="flex items-center gap-2 text-[12px]">
+                  <b className="font-semibold">{name(c.user_id)}</b>
+                  <span className="text-muted">{ago(c.created_at)}</span>
+                  {canRemove && (
+                    <button
+                      type="button"
+                      className="linkbtn ml-auto text-[11px] text-muted"
+                      onClick={async () => {
+                        const err = await social.onDeleteComment(c.id);
+                        if (!err) load();
+                      }}
+                    >
+                      {c.user_id === a.me ? "Delete" : "Remove"}
+                    </button>
+                  )}
+                </div>
+                {c.locked ? (
+                  <p className="m-0 mt-1 flex items-center gap-1.5 text-[13px] font-medium">
+                    <IconLock className="h-3.5 w-3.5" /> Reach {where} to read
+                  </p>
+                ) : (
+                  <p className="m-0 mt-0.5 text-[15px] leading-snug whitespace-pre-wrap">{c.text}</p>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <form
+        className="mt-4 flex items-end gap-2"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const t = text.trim();
+          if (!t || busy) return;
+          setBusy(true);
+          const err = await social.onComment(said.id, t);
+          setBusy(false);
+          if (err) return setError(err);
+          setError(null);
+          setText("");
+          load();
+        }}
+      >
+        <textarea
+          aria-label="Your comment"
+          rows={1}
+          maxLength={1000}
+          placeholder="Add a comment"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          className="field max-h-32 min-h-[46px] flex-1 resize-none py-[11px]"
+        />
+        <button type="submit" className="btn w-auto flex-none px-4 py-[11px]" disabled={busy || !text.trim()}>
+          Send
+        </button>
+      </form>
+      {error && (
+        <p role="alert" className="mt-2 text-[13px] font-medium text-alert">
+          {error}
+        </p>
+      )}
+      <p className="mt-2 text-[11px] text-muted">Comments are marked with where you are, and stay hidden from anyone who hasn&apos;t got there yet.</p>
+    </>
+  );
+}
+
+function PostMenu({ said, a }: { said: Said; a: NonNullable<React.ContextType<typeof Actions>> }) {
+  const { openSheet, closeSheet, toast } = useUi();
+  const [busy, setBusy] = useState(false);
+  const mine = said.user_id === a.me;
+  const row = "flex w-full items-center rounded-[16px] px-4 py-3.5 text-left text-[15px] font-semibold active:bg-soft disabled:opacity-50";
+  return (
+    <>
+      <h3 className="text-xl">{mine ? "Your post" : "This post"}</h3>
+      <div className="mt-3 flex flex-col">
+        {mine && !said.locked && a.onEdit && (
+          <button type="button" className={row} onClick={() => openSheet(<EditSheet said={said} onEdit={a.onEdit!} />)}>
+            Edit
+          </button>
+        )}
+        {a.moderate && (!said.locked || said.pinned) && (
+          <button
+            type="button"
+            className={row}
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              await a.moderate!.onPin(said.id, !said.pinned);
+              setBusy(false);
+              closeSheet();
+            }}
+          >
+            {said.pinned ? "Unpin" : "Pin to the top"}
+          </button>
+        )}
+        <button
+          type="button"
+          className={`${row} text-alert`}
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            const err = await a.onDelete(said.id);
+            setBusy(false);
+            if (err) return;
+            closeSheet();
+            toast(mine ? "Deleted" : "Removed");
+          }}
+        >
+          {mine ? "Delete" : "Remove post"}
+        </button>
+      </div>
+    </>
+  );
+}
+
+function EditSheet({ said, onEdit }: { said: Said; onEdit: (id: string, text: string) => Promise<string | null> }) {
+  const { closeSheet, toast } = useUi();
+  const [text, setText] = useState(said.text ?? "");
+  const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   return (
-    <button
-      type="button"
-      className="linkbtn ml-3 text-[11px] text-muted"
-      disabled={busy}
-      onClick={async () => {
-        setBusy(true);
-        await moderate.onPin(id, !pinned);
-        setBusy(false);
-      }}
-    >
-      {pinned ? "Unpin" : "Pin"}
-    </button>
+    <>
+      <h3 className="text-xl">Edit your post</h3>
+      <textarea
+        aria-label="Your post"
+        className="field mt-4 min-h-[120px]"
+        maxLength={1000}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+      />
+      {error && (
+        <p role="alert" className="mt-2 text-[13px] font-medium text-alert">
+          {error}
+        </p>
+      )}
+      <button
+        type="button"
+        className="btn mt-5"
+        disabled={busy || !text.trim()}
+        onClick={async () => {
+          setBusy(true);
+          const err = await onEdit(said.id, text.trim());
+          setBusy(false);
+          if (err) return setError(err);
+          closeSheet();
+          toast("Saved");
+        }}
+      >
+        {busy ? "Saving…" : "Save"}
+      </button>
+    </>
   );
 }
 
 /** Announcements and pinned posts, at the top in both views. */
 function Pinned({
   items,
-  me,
   name,
-  moderate,
-  onDelete,
 }: {
   items: Said[];
-  me: string;
   name: (id: string) => string;
-  moderate?: Moderate;
-  onDelete: (id: string) => Promise<string | null>;
 }) {
   const pinned = items.filter((x) => x.pinned).sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? ""));
   if (!pinned.length) return null;
@@ -425,12 +639,8 @@ function Pinned({
           )}
           <div className="mt-2 flex items-center text-xs text-muted">
             <span className="flex-1">{p.created_at ? ago(p.created_at) : ""}</span>
-            {moderate && <PinLink id={p.id} pinned moderate={moderate} />}
-            {(p.user_id === me || moderate) && (
-              <span className="ml-3">
-                <DeleteLink id={p.id} onDelete={onDelete} label={p.user_id === me ? "Delete" : "Remove"} />
-              </span>
-            )}
+            {!p.locked && <SocialBar said={p} />}
+            <PostMore said={p} />
           </div>
         </div>
       ))}

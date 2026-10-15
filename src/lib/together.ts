@@ -46,6 +46,21 @@ export type ClubPost = {
   /** Book clubs only. */
   pinned?: boolean;
   announcement?: boolean;
+  likes?: number;
+  liked?: boolean;
+  replies?: number;
+};
+
+/** A comment on a club post; locked ones come without their words. */
+export type PostComment = {
+  id: string;
+  user_id: string;
+  text: string | null;
+  locked: boolean;
+  at_page: number | null;
+  at_percent: number | null;
+  book_pages: number | null;
+  created_at: string;
 };
 
 export const CLUB_MAX = 50;

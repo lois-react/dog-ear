@@ -156,6 +156,12 @@ export function BuddyView() {
           onSend={send}
           onDelete={del}
           onRefresh={loadChat}
+          onEdit={async (messageId, text) => {
+            const { error } = await supabaseBrowser().from("buddy_messages").update({ text: text.slice(0, 1000) }).eq("id", messageId);
+            if (error) return "Couldn't save. Try again.";
+            await loadChat();
+            return null;
+          }}
         />
       )}
 
