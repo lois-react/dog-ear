@@ -15,13 +15,13 @@ import {
   buildTopped,
   cachedRow,
   lovedRow,
-  moodRow,
+  moodSpec,
   orderTropes,
   pickedSpec,
   shared,
   spotlightSpecs,
   tropeList,
-  tropeRow,
+  tropeSpec,
   type Tile,
   type ToppedSpec,
 } from "@/lib/discover-data";
@@ -42,12 +42,12 @@ export default function DiscoverPage() {
   const { profile } = useProfile();
   const [mood, setMood] = useState<string>("swoony");
   const [trope, setTrope] = useState<string | null>(null);
-  const moodBooks = useRow<TastedBook[]>(`mood:${mood}`, moodRow(mood));
+  const moodBooks = useTopped(moodSpec(mood));
   const tropes = useRow<string[]>("tropes", tropeList) ?? [];
   const loved = useRow<TastedBook[]>("loved", lovedRow);
   const ordered = orderTropes(tropes, profile?.fav_tropes ?? []);
   const activeTrope = trope && tropes.includes(trope) ? trope : (ordered[0] ?? null);
-  const tropeBooks = useRow<TastedBook[]>(activeTrope ? `trope:${activeTrope}` : null, activeTrope ? tropeRow(activeTrope) : null);
+  const tropeBooks = useTopped(activeTrope ? tropeSpec(activeTrope) : null);
   const picked = useMemo(() => pickedSpec(profile), [profile]);
   const spotlights = useMemo(() => spotlightSpecs(profile), [profile]);
 
@@ -112,7 +112,7 @@ export default function DiscoverPage() {
       )}
 
       <Section title="Your friends loved" note="not on your shelf" />
-      <Row books={loved} />
+      <Row books={loved} empty="When friends finish and love a book you haven't read, it shows up here." />
     </>
   );
 }
@@ -143,25 +143,36 @@ function useRow<T>(key: string | null, load: (() => Promise<T | null>) | null) {
 }
 
 /** Picked for you and spotlight rows: Pagecove's own matches, topped up from the catalogues. */
-function ToppedRow({ spec, title, note, first = false }: { spec: ToppedSpec; title: string; note: string; first?: boolean }) {
+/**
+ * A row of Pagecove's own matches, topped up from the catalogues when there
+ * are few: shown at once from the phone if remembered, then refreshed.
+ */
+function useTopped(spec: ToppedSpec | null) {
   const { userId, profile } = useProfile();
   const { shelf } = useShelf();
-  const [books, setBooks] = useState<Tile[] | null>(null);
+  const [books, setBooks] = useState<{ key: string; v: Tile[] } | null>(null);
   useEffect(() => {
-    if (!userId) return;
+    if (!userId || !spec) return;
     let live = true;
-    const cached = cachedRow<Tile[]>(userId, spec.key);
+    const key = spec.key;
+    const cached = cachedRow<Tile[]>(userId, key);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- showing the remembered row, then refreshing it
-    if (cached) setBooks(cached);
+    if (cached) setBooks({ key, v: cached });
     const ctx = { userId, favIds: profile?.favourite_books ?? [], shelf };
-    shared(userId, spec.key, () => buildTopped(spec, ctx, (own) => live && !cached && setBooks(own))).then((row) => {
-      if (live && row) setBooks(row);
+    shared(userId, key, () => buildTopped(spec, ctx, (own) => live && !cached && setBooks({ key, v: own }))).then((row) => {
+      if (live && row) setBooks({ key, v: row });
     });
     return () => {
       live = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [spec.key, userId, shelf === null]);
+  }, [spec?.key, userId, shelf === null]);
+  return books && spec && books.key === spec.key ? books.v : null;
+}
+
+/** Picked for you and spotlight rows. */
+function ToppedRow({ spec, title, note, first = false }: { spec: ToppedSpec; title: string; note: string; first?: boolean }) {
+  const books = useTopped(spec);
   return (
     <>
       <Section title={title} note={note} />
@@ -171,7 +182,7 @@ function ToppedRow({ spec, title, note, first = false }: { spec: ToppedSpec; tit
 }
 
 /** A sideways-scrolling row of covers (prototype rowOf). */
-function Row({ books, eager = false }: { books: Tile[] | null; eager?: boolean }) {
+function Row({ books, eager = false, empty = "Nothing here yet." }: { books: Tile[] | null; eager?: boolean; empty?: string }) {
   const { saveFound } = useShelf();
   const { toast } = useUi();
   const router = useRouter();
@@ -187,7 +198,7 @@ function Row({ books, eager = false }: { books: Tile[] | null; eager?: boolean }
         ))}
       </div>
     );
-  if (!books.length) return <p className="py-2.5 text-[13px] text-muted">Nothing here yet.</p>;
+  if (!books.length) return <p className="py-2.5 text-[13px] text-muted">{empty}</p>;
   return (
     <div className="no-scrollbar -mx-5 mt-3.5 flex gap-3.5 overflow-x-auto px-5 pt-1 pb-2.5">
       {books.map((b, i) =>

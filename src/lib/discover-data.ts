@@ -63,6 +63,26 @@ const GENRE_QUERY: Record<string, string> = {
 /** A row built from Pagecove's own matches, topped up from the catalogues. */
 export type ToppedSpec = { key: string; rpc: () => Promise<TastedBook[] | null>; query: string | null };
 
+/**
+ * What each mood searches the catalogues for. Pagecove's own vibe checks come
+ * first; while few readers have rated books, these keep every mood full.
+ */
+const MOOD_QUERY: Record<string, string> = {
+  swoony: `subject:"love stories"`,
+  funny: `subject:"humorous fiction"`,
+  cry: `subject:"grief" fiction`,
+  dark: `subject:"horror tales"`,
+  cozy: `subject:"cozy mysteries"`,
+  short: `subject:"novellas"`,
+};
+
+export const moodSpec = (mood: string): ToppedSpec => ({ key: `mood:${mood}`, rpc: moodRow(mood), query: MOOD_QUERY[mood] ?? null });
+export const tropeSpec = (trope: string): ToppedSpec => ({
+  key: `trope:${trope}`,
+  rpc: tropeRow(trope),
+  query: `subject:"${trope.toLowerCase().replace(/"/g, "")}"`,
+});
+
 export function pickedSpec(p: Profile | null): ToppedSpec | null {
   if (!p || !(p.fav_tropes.length || p.fav_genres.length || p.favourite_books.length)) return null;
   const genre = p.fav_genres[0];
@@ -139,18 +159,19 @@ export async function warmDiscover(ctx: Ctx, profile: Profile) {
   const u = ctx.userId;
   const topped = [pickedSpec(profile), ...spotlightSpecs(profile)].filter((s): s is ToppedSpec => !!s);
   let tropes: string[] = [];
+  const topUp = (spec: ToppedSpec) => shared(u, spec.key, () => buildTopped(spec, ctx));
   const rows = await Promise.all([
-    shared(u, "mood:swoony", moodRow("swoony")),
+    topUp(moodSpec("swoony")),
     shared(u, "loved", lovedRow),
     shared(u, "tropes", tropeList).then((t) => {
       tropes = orderTropes(t ?? [], profile.fav_tropes);
-      return tropes[0] ? shared(u, `trope:${tropes[0]}`, tropeRow(tropes[0])) : null;
+      return tropes[0] ? topUp(tropeSpec(tropes[0])) : null;
     }),
     ...topped.map((s) => shared(u, s.key, () => buildTopped(s, ctx))),
   ]);
   // The first covers of each row, so Discover opens with its pictures ready.
   prefetchCovers(rows.flatMap((r) => (Array.isArray(r) ? (r as { cover_url?: string | null }[]).slice(0, 5).map((b) => b.cover_url) : [])));
   // Then, gently, the other moods and the next few tropes, so tapping them is instant.
-  for (const m of MOODS.map((x) => x.key).filter((k) => k !== "swoony")) await shared(u, `mood:${m}`, moodRow(m));
-  for (const t of tropes.slice(1, 4)) await shared(u, `trope:${t}`, tropeRow(t));
+  for (const m of MOODS.map((x) => x.key).filter((k) => k !== "swoony")) await topUp(moodSpec(m));
+  for (const t of tropes.slice(1, 4)) await topUp(tropeSpec(t));
 }
