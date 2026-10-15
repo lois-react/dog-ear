@@ -61,11 +61,25 @@ export function Cover({
 }
 
 /**
- * Open Library covers: the smaller size for small covers, and fetched through
- * our own cached address, because Open Library itself is often slow.
+ * Every cover goes through our own cached address (/api/cover): Open Library
+ * is often slow, and this way Vercel keeps each cover close to readers and
+ * the app keeps covers on the phone after the first time (public/sw.js).
+ * Small covers use Open Library's smaller size.
  */
-function sized(url: string, thumb: boolean) {
-  if (!url.startsWith("https://covers.openlibrary.org/")) return url;
+export function coverSrc(url: string, thumb = false) {
+  if (url.startsWith("/") || url.startsWith("blob:") || url.startsWith("data:")) return url;
   const u = thumb ? url.replace(/^(https:\/\/covers\.openlibrary\.org\/b\/[a-z]+\/[^-]+)-L\.jpg$/, "$1-M.jpg") : url;
   return `/api/cover?u=${encodeURIComponent(u)}`;
+}
+
+const sized = coverSrc;
+
+/** Fetches covers in the background so they're already on the phone when shown. */
+export function prefetchCovers(urls: (string | null | undefined)[], thumb = true) {
+  for (const u of urls) {
+    if (!u) continue;
+    const img = new Image();
+    img.decoding = "async";
+    img.src = coverSrc(u, thumb);
+  }
 }

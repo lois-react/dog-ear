@@ -9,6 +9,7 @@ import { readCache, readFresh, writeCache, writeFresh } from "./cache";
 import type { Found, ShelfEntry } from "./books";
 import type { Profile } from "./profile";
 import { MOODS, SPOTLIGHTS, type TastedBook } from "./taste";
+import { prefetchCovers } from "@/components/cover";
 
 export type Tile = TastedBook | (Found & { id?: undefined });
 export type Ctx = { userId: string; favIds: string[]; shelf: ShelfEntry[] | null };
@@ -138,7 +139,7 @@ export async function warmDiscover(ctx: Ctx, profile: Profile) {
   const u = ctx.userId;
   const topped = [pickedSpec(profile), ...spotlightSpecs(profile)].filter((s): s is ToppedSpec => !!s);
   let tropes: string[] = [];
-  await Promise.all([
+  const rows = await Promise.all([
     shared(u, "mood:swoony", moodRow("swoony")),
     shared(u, "loved", lovedRow),
     shared(u, "tropes", tropeList).then((t) => {
@@ -147,6 +148,8 @@ export async function warmDiscover(ctx: Ctx, profile: Profile) {
     }),
     ...topped.map((s) => shared(u, s.key, () => buildTopped(s, ctx))),
   ]);
+  // The first covers of each row, so Discover opens with its pictures ready.
+  prefetchCovers(rows.flatMap((r) => (Array.isArray(r) ? (r as { cover_url?: string | null }[]).slice(0, 5).map((b) => b.cover_url) : [])));
   // Then, gently, the other moods and the next few tropes, so tapping them is instant.
   for (const m of MOODS.map((x) => x.key).filter((k) => k !== "swoony")) await shared(u, `mood:${m}`, moodRow(m));
   for (const t of tropes.slice(1, 4)) await shared(u, `trope:${t}`, tropeRow(t));

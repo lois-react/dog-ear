@@ -117,8 +117,8 @@ export function useHandwriting(userId: string | null | undefined): [HandKey, (h:
       // Didn't save: go back to what you had.
       mine = before;
       handListeners.forEach((l) => l(before ?? DEFAULT_HAND));
-      return /handwriting|column/i.test(error.message)
-        ? "Handwriting needs the Phase 2 database update first."
+      return /permission|handwriting|column/i.test(error.message)
+        ? "Couldn't save your handwriting yet: the database needs a small update."
         : "Couldn't save that. Check your connection.";
     },
     [userId],
