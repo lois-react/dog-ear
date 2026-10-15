@@ -16,7 +16,7 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { pointLabel, progressLabel, type Book } from "@/lib/books";
 import { ago } from "@/lib/notes";
 import { CLUB_MAX, memberWhere, type Club, type ClubPost, type Member } from "@/lib/together";
-import { APP_NAME } from "@/config/app";
+import { APP_NAME, shareOrigin } from "@/config/app";
 
 /** A book club: who's in, what you're reading, and the chapter-by-chapter discussion. */
 export function ClubView() {
@@ -96,7 +96,7 @@ export function ClubView() {
   async function shareLink() {
     const { data, error } = await supabaseBrowser().rpc("club_invite_link", { p_club: id });
     if (error || !data) return toast("Couldn't make a link. Try again.");
-    const url = `${window.location.origin}/club/join/${data}`;
+    const url = `${shareOrigin()}/club/join/${data}`;
     if (navigator.share) {
       try {
         await navigator.share({ title: `Join ${club!.name} on ${APP_NAME}`, url });

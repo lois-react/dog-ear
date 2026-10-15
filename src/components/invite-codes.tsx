@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { Card } from "./bits";
 import { useUi } from "./ui";
 import { supabaseBrowser } from "@/lib/supabase/client";
-import { APP_NAME } from "@/config/app";
+import { APP_NAME, shareOrigin } from "@/config/app";
 
 type Code = { code: string; used: boolean; used_by_name: string | null };
 
@@ -28,7 +28,7 @@ export function InviteCodesCard() {
   const left = codes.filter((c) => !c.used).length;
 
   async function share(code: string) {
-    const url = `${window.location.origin}/signin?code=${code}`;
+    const url = `${shareOrigin()}/signin?code=${code}`;
     const text = `Join me on ${APP_NAME}, where friends read together without spoilers. My invite code: ${code}`;
     if (navigator.share) {
       try {

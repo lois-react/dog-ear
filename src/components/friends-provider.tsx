@@ -6,6 +6,7 @@ import type { Status } from "@/lib/books";
 import { useProfile } from "./profile-provider";
 import { readCache, writeCache } from "@/lib/cache";
 import { useShelf } from "./shelf-provider";
+import { shareOrigin } from "@/config/app";
 
 export type Person = { id: string; name: string; username: string | null; avatar_url: string | null };
 export type Reader = { person: Person; status: Status; current_page: number; progress_mode: "pages" | "percent"; current_percent: number };
@@ -163,7 +164,7 @@ export function FriendsProvider({ children }: { children: ReactNode }) {
 
   const inviteLink = useCallback(async () => {
     const { data } = await supabase.rpc("my_invite_code");
-    return data ? `${window.location.origin}/invite/${data}` : null;
+    return data ? `${shareOrigin()}/invite/${data}` : null;
   }, [supabase]);
 
   return (

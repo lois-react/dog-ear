@@ -109,10 +109,17 @@ export function useHandwriting(userId: string | null | undefined): [HandKey, (h:
   const change = useCallback(
     async (h: HandKey) => {
       if (!userId) return null;
+      const before = mine;
       mine = h;
       handListeners.forEach((l) => l(h));
       const { error } = await supabaseBrowser().from("profiles").update({ handwriting: h }).eq("id", userId);
-      return error ? "Couldn't save that. Check your connection." : null;
+      if (!error) return null;
+      // Didn't save: go back to what you had.
+      mine = before;
+      handListeners.forEach((l) => l(before ?? DEFAULT_HAND));
+      return /handwriting|column/i.test(error.message)
+        ? "Handwriting needs the Phase 2 database update first."
+        : "Couldn't save that. Check your connection.";
     },
     [userId],
   );

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Card } from "./bits";
 import { useProfile } from "./profile-provider";
 import { useUi } from "./ui";
-import { APP_NAME } from "@/config/app";
+import { APP_NAME, shareOrigin } from "@/config/app";
 
 /** You tab: your shareable shelf link (/@username), for your bio. */
 export function PublicLinkCard() {
@@ -12,7 +12,7 @@ export function PublicLinkCard() {
   const { toast } = useUi();
   const [origin, setOrigin] = useState("");
   // eslint-disable-next-line react-hooks/set-state-in-effect -- the address is only known in the browser
-  useEffect(() => setOrigin(window.location.origin), []);
+  useEffect(() => setOrigin(shareOrigin()), []);
   if (!profile?.username || !origin) return null;
   const url = `${origin}/@${profile.username}`;
 
