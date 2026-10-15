@@ -69,6 +69,12 @@ export function SystemCheck() {
           ? "Almost: run conversations.sql in Supabase."
           : "Clubs and buddy reads can be read as a chat or by chapter",
     });
+    const roles = await col("club_members", "role");
+    out.push({
+      label: "Database: club admins and announcements",
+      ok: !roles,
+      detail: roles ? "Not set up yet. Run club-roles.sql in Supabase." : "Clubs can have admins, moderators and pinned announcements",
+    });
     if (!p2) {
       const { data, error } = await supabase.rpc("book_notes", { p_book: "00000000-0000-0000-0000-000000000000" });
       out.push({

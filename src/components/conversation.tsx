@@ -36,6 +36,7 @@ export function Conversation({
   onSend,
   onDelete,
   onRefresh,
+  moderate,
 }: {
   items: Said[] | null;
   people: Member[];
@@ -44,7 +45,10 @@ export function Conversation({
   onSend: (text: string, chapter: number | null) => Promise<string | null>;
   onDelete: (id: string) => Promise<string | null>;
   onRefresh: () => void;
+  /** Club admins and moderators: pin posts, post announcements, remove anyone's post. */
+  moderate?: { onPin: (id: string, pin: boolean) => Promise<void>; onAnnounce: (text: string) => Promise<string | null> };
 }) {
+  const [announce, setAnnounce] = useState(false);
   const [view, setView] = useState<View>("chat");
   const [text, setText] = useState("");
   const [chapter, setChapter] = useState("");
@@ -81,11 +85,12 @@ export function Conversation({
     const ch = view === "chapter" && chapter.trim() ? Number(chapter) : null;
     if (ch !== null && (!Number.isInteger(ch) || ch < 1 || ch > 1000)) return setError("Chapter should be a number, like 7.");
     setBusy(true);
-    const err = await onSend(t, ch);
+    const err = announce && moderate ? await moderate.onAnnounce(t) : await onSend(t, ch);
     setBusy(false);
     if (err) return setError(err);
     setError(null);
     setText("");
+    setAnnounce(false);
     if (view === "chat") setTimeout(() => end.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }), 300);
   }
 
@@ -116,12 +121,14 @@ export function Conversation({
         }
       />
 
+      {items && <Pinned items={items} me={me} name={name} moderate={moderate} onDelete={onDelete} />}
+
       {!items ? (
         <div className="h-24 animate-pulse rounded-[22px] bg-soft" aria-hidden="true" />
       ) : view === "chat" ? (
-        <ChatView items={items} all={all} onAll={() => setAll(true)} people={people} me={me} mode={mode} onDelete={onDelete} name={name} />
+        <ChatView items={items.filter((x) => !x.pinned)} all={all} onAll={() => setAll(true)} people={people} me={me} mode={mode} onDelete={onDelete} name={name} moderate={moderate} />
       ) : (
-        <ChapterView items={items} people={people} me={me} mode={mode} onDelete={onDelete} name={name} />
+        <ChapterView items={items.filter((x) => !x.pinned)} people={people} me={me} mode={mode} onDelete={onDelete} name={name} moderate={moderate} />
       )}
       <div ref={end} />
 
@@ -153,9 +160,15 @@ export function Conversation({
             className="field max-h-32 min-h-[46px] flex-1 resize-none py-[11px]"
           />
           <button type="submit" className="btn w-auto flex-none px-4 py-[11px]" disabled={busy || !text.trim()}>
-            {view === "chat" ? "Send" : "Post"}
+            {announce ? "Pin" : view === "chat" ? "Send" : "Post"}
           </button>
         </div>
+        {moderate && (
+          <label className="mt-2 flex items-center gap-2 px-1 text-[13px]">
+            <input type="checkbox" checked={announce} onChange={(e) => setAnnounce(e.target.checked)} className="h-4 w-4 accent-current" />
+            Post as an announcement (pinned at the top, open to everyone)
+          </label>
+        )}
         {error && (
           <p role="alert" className="mt-2 px-1 text-[13px] font-medium text-alert">
             {error}
@@ -181,6 +194,7 @@ function ChatView({
   mode,
   onDelete,
   name,
+  moderate,
 }: {
   items: Said[];
   all: boolean;
@@ -190,6 +204,7 @@ function ChatView({
   mode: "pages" | "percent";
   onDelete: (id: string) => Promise<string | null>;
   name: (id: string) => string;
+  moderate?: Moderate;
 }) {
   const sorted = [...items].sort((a, b) => (a.created_at ?? "").localeCompare(b.created_at ?? ""));
   const shown = all ? sorted : sorted.slice(-SHOWN);
@@ -230,7 +245,8 @@ function ChatView({
                     {m.chapter ? ` · ch. ${m.chapter}` : ""}
                     {m.at_page || m.at_percent ? ` · at ${where}` : ""}
                   </span>
-                  {mine && <DeleteLink id={m.id} onDelete={onDelete} />}
+                  {!m.locked && moderate && <PinLink id={m.id} pinned={false} moderate={moderate} />}
+                  {(mine || moderate) && <DeleteLink id={m.id} onDelete={onDelete} label={mine ? "Delete" : "Remove"} />}
                 </span>
               </div>
             </div>
@@ -248,6 +264,7 @@ function ChapterView({
   mode,
   onDelete,
   name,
+  moderate,
 }: {
   items: Said[];
   people: Member[];
@@ -255,6 +272,7 @@ function ChapterView({
   mode: "pages" | "percent";
   onDelete: (id: string) => Promise<string | null>;
   name: (id: string) => string;
+  moderate?: Moderate;
 }) {
   // "General" (no chapter) first, then chapter by chapter; in each, earliest place in the book first.
   const groups = new Map<number | null, Said[]>();
@@ -299,7 +317,10 @@ function ChapterView({
                   {!p.locked && (
                     <div className="flex items-center text-xs text-muted">
                       <span className="flex-1">{p.created_at ? ago(p.created_at) : ""}</span>
-                      {p.user_id === me && <DeleteLink id={p.id} onDelete={onDelete} />}
+                      {moderate && <PinLink id={p.id} pinned={false} moderate={moderate} />}
+                      {(p.user_id === me || moderate) && (
+                        <DeleteLink id={p.id} onDelete={onDelete} label={p.user_id === me ? "Delete" : "Remove"} />
+                      )}
                     </div>
                   )}
                 </div>
@@ -327,7 +348,7 @@ function Folded({ text, lines = false }: { text: string; lines?: boolean }) {
   );
 }
 
-function DeleteLink({ id, onDelete }: { id: string; onDelete: (id: string) => Promise<string | null> }) {
+function DeleteLink({ id, onDelete, label = "Delete" }: { id: string; onDelete: (id: string) => Promise<string | null>; label?: string }) {
   const [busy, setBusy] = useState(false);
   return (
     <button
@@ -340,7 +361,79 @@ function DeleteLink({ id, onDelete }: { id: string; onDelete: (id: string) => Pr
         setBusy(false);
       }}
     >
-      Delete
+      {label}
     </button>
+  );
+}
+
+type Moderate = NonNullable<Parameters<typeof Conversation>[0]["moderate"]>;
+
+function PinLink({ id, pinned, moderate }: { id: string; pinned: boolean; moderate: Moderate }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <button
+      type="button"
+      className="linkbtn ml-3 text-[11px] text-muted"
+      disabled={busy}
+      onClick={async () => {
+        setBusy(true);
+        await moderate.onPin(id, !pinned);
+        setBusy(false);
+      }}
+    >
+      {pinned ? "Unpin" : "Pin"}
+    </button>
+  );
+}
+
+/** Announcements and pinned posts, at the top in both views. */
+function Pinned({
+  items,
+  me,
+  name,
+  moderate,
+  onDelete,
+}: {
+  items: Said[];
+  me: string;
+  name: (id: string) => string;
+  moderate?: Moderate;
+  onDelete: (id: string) => Promise<string | null>;
+}) {
+  const pinned = items.filter((x) => x.pinned).sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? ""));
+  if (!pinned.length) return null;
+  return (
+    <div className="mb-3 flex flex-col gap-2.5">
+      {pinned.map((p) => (
+        <div key={p.id} className="rounded-[22px] border border-hair bg-hl p-4 shadow-card">
+          <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.04em] uppercase">
+            <svg aria-hidden="true" viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M9 4h6l-1 6 4 3v2H6v-2l4-3z" />
+              <path d="M12 15v6" />
+            </svg>
+            {p.announcement ? "Announcement" : "Pinned"} · {name(p.user_id)}
+          </div>
+          {p.locked ? (
+            <p className="m-0 flex items-center gap-1.5 text-[13px] font-medium">
+              <IconLock className="h-3.5 w-3.5" /> Pinned post further into the book: reach{" "}
+              {pointLabel(p.at_page, p.at_percent, p.book_pages, "pages")} to read
+            </p>
+          ) : (
+            <p className="m-0 text-[15px] leading-normal whitespace-pre-wrap">
+              <Folded text={p.text ?? ""} lines />
+            </p>
+          )}
+          <div className="mt-2 flex items-center text-xs text-muted">
+            <span className="flex-1">{p.created_at ? ago(p.created_at) : ""}</span>
+            {moderate && <PinLink id={p.id} pinned moderate={moderate} />}
+            {(p.user_id === me || moderate) && (
+              <span className="ml-3">
+                <DeleteLink id={p.id} onDelete={onDelete} label={p.user_id === me ? "Delete" : "Remove"} />
+              </span>
+            )}
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }

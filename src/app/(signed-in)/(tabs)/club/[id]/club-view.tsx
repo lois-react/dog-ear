@@ -14,7 +14,7 @@ import { Conversation } from "@/components/conversation";
 import { Faces, TogetherHeader, personOf } from "@/components/together-bits";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { progressLabel, type Book } from "@/lib/books";
-import { CLUB_MAX, memberWhere, type Club, type ClubPost, type Member } from "@/lib/together";
+import { CLUB_MAX, ROLE_LABEL, memberWhere, type Club, type ClubPost, type ClubRole, type Member } from "@/lib/together";
 import { APP_NAME, shareOrigin } from "@/config/app";
 
 /** A book club: who's in, what you're reading, and the chapter-by-chapter discussion. */
@@ -66,6 +66,10 @@ export function ClubView() {
 
   const me = people.find((m) => m.user_id === profile?.id);
   const owner = club.created_by === profile?.id;
+  // Your role: the starter is the owner; old databases without roles treat everyone else as a member.
+  const role = owner ? "owner" : (me?.role ?? "member");
+  const isAdmin = role === "owner" || role === "admin";
+  const canModerate = isAdmin || role === "moderator";
   const joined = people.filter((m) => m.joined);
   const mine = book ? entry(book.id) : undefined;
 
@@ -100,12 +104,29 @@ export function ClubView() {
   }
 
   async function del(postId: string) {
-    const { error } = await supabaseBrowser().from("club_posts").delete().eq("id", postId);
+    // Through remove_club_post, so moderators can remove anyone's post (older databases: your own only).
+    let { error } = await supabaseBrowser().rpc("remove_club_post", { p_post: postId });
+    if (error && /function|schema cache/i.test(error.message)) ({ error } = await supabaseBrowser().from("club_posts").delete().eq("id", postId));
     if (error) {
       toast("Couldn't delete. Try again.");
       return "error";
     }
     setPosts((ps) => ps?.filter((x) => x.id !== postId) ?? ps);
+    return null;
+  }
+
+  async function pin(postId: string, on: boolean) {
+    const { error } = await supabaseBrowser().rpc("pin_club_post", { p_post: postId, p_pin: on });
+    if (error) return toast("Couldn't do that. Try again.");
+    toast(on ? "Pinned to the top" : "Unpinned");
+    await loadFeed();
+  }
+
+  async function announce(text: string) {
+    const { error } = await supabaseBrowser().rpc("club_announce", { p_club: id, p_text: text });
+    if (error) return /book/.test(error.message) ? "Pick the club's book first." : "Couldn't post the announcement. Try again.";
+    toast("Announcement pinned");
+    await loadFeed();
     return null;
   }
 
@@ -171,7 +192,7 @@ export function ClubView() {
 
       <Section
         title="Reading now"
-        note={owner ? <ChangeBook onClick={() => openSheet(<ClubBookSheet clubId={id} onDone={load} />)} /> : undefined}
+        note={isAdmin ? <ChangeBook onClick={() => openSheet(<ClubBookSheet clubId={id} onDone={load} />)} /> : undefined}
       />
       {book ? (
         <Link href={`/book/${book.id}`} className="flex items-center gap-3.5 rounded-[22px] border border-hair bg-card p-3.5 shadow-card">
@@ -185,7 +206,7 @@ export function ClubView() {
           </span>
         </Link>
       ) : (
-        <Empty>{owner ? "Pick the club's first book." : "No book picked yet."}</Empty>
+        <Empty>{isAdmin ? "Pick the club's first book." : "No book picked yet."}</Empty>
       )}
 
       {me?.joined && book && profile && (
@@ -197,6 +218,7 @@ export function ClubView() {
           onSend={send}
           onDelete={del}
           onRefresh={loadFeed}
+          moderate={canModerate ? { onPin: pin, onAnnounce: announce } : undefined}
         />
       )}
 
@@ -205,11 +227,23 @@ export function ClubView() {
         {shownPeople.map((m) => (
           <div key={m.user_id} className="flex items-center gap-3 border-b border-line py-2.5 last:border-0">
             <Avatar person={personOf(m)} size={30} />
-            <span className="flex-1 text-sm font-semibold">
-              {m.user_id === profile?.id ? "You" : m.name || m.username}
-              {m.user_id === club.created_by && <span className="ml-1.5 text-xs font-normal text-muted">started it</span>}
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-semibold">{m.user_id === profile?.id ? "You" : m.name || m.username}</span>
+              {(m.user_id === club.created_by || (m.role && m.role !== "member")) && (
+                <span className="block text-[11px] text-muted">{ROLE_LABEL[m.user_id === club.created_by ? "owner" : m.role!]}</span>
+              )}
             </span>
             <span className="text-xs text-muted">{book ? memberWhere(m) : m.joined ? "In" : "Invited"}</span>
+            {isAdmin && m.user_id !== profile?.id && m.user_id !== club.created_by && (owner || m.role !== "admin") && (
+              <button
+                type="button"
+                aria-label={`Manage ${m.name || m.username}`}
+                className="grid h-9 w-9 flex-none place-items-center rounded-full text-muted"
+                onClick={() => openSheet(<MemberSheet clubId={id} member={m} owner={owner} onDone={load} />)}
+              >
+                <span className="text-base leading-none tracking-[1px]">•••</span>
+              </button>
+            )}
           </div>
         ))}
       </div>
@@ -238,5 +272,68 @@ function ChangeBook({ onClick }: { onClick: () => void }) {
     <button type="button" className="linkbtn text-[13px]" onClick={onClick}>
       Change
     </button>
+  );
+}
+
+/** Admins: make someone an admin or moderator, or remove them from the club. */
+function MemberSheet({ clubId, member, owner, onDone }: { clubId: string; member: Member; owner: boolean; onDone: () => void }) {
+  const { closeSheet, toast } = useUi();
+  const who = member.name || member.username || "this member";
+  const current = member.role ?? "member";
+  const [busy, setBusy] = useState(false);
+
+  async function setRole(r: Exclude<ClubRole, "owner">) {
+    setBusy(true);
+    const { error } = await supabaseBrowser().rpc("set_club_role", { p_club: clubId, p_user: member.user_id, p_role: r });
+    setBusy(false);
+    if (error) return toast(/function|schema cache/i.test(error.message) ? "The database needs the club roles step first." : "Couldn't do that. Try again.");
+    closeSheet();
+    toast(r === "member" ? `${who} is a member again` : `${who} is now ${r === "admin" ? "an admin" : "a moderator"}`);
+    onDone();
+  }
+
+  async function remove() {
+    setBusy(true);
+    const { error } = await supabaseBrowser().rpc("remove_club_member", { p_club: clubId, p_user: member.user_id });
+    setBusy(false);
+    if (error) return toast(/admin/.test(error.message) ? "Only the person who started the club can remove an admin." : "Couldn't do that. Try again.");
+    closeSheet();
+    toast(`Removed ${who} from the club`);
+    onDone();
+  }
+
+  const roles: { key: Exclude<ClubRole, "owner">; label: string; sub: string }[] = [
+    { key: "admin", label: "Admin", sub: "Change the book, rename the club, manage members and moderators" },
+    { key: "moderator", label: "Moderator", sub: "Pin posts, post announcements, remove posts" },
+    { key: "member", label: "Member", sub: "Read and join the conversation" },
+  ];
+  return (
+    <>
+      <h3 className="text-xl">{who}</h3>
+      <div className="text-[13px] text-muted">{member.joined ? `Now: ${ROLE_LABEL[current]}` : "Invited, hasn't joined yet"}</div>
+      {member.joined && (
+        <div className="mt-4 flex flex-col gap-2" role="radiogroup" aria-label="Role">
+          {roles.map((r) => (
+            <button
+              key={r.key}
+              type="button"
+              role="radio"
+              aria-checked={current === r.key}
+              disabled={busy || current === r.key}
+              onClick={() => setRole(r.key)}
+              className={`rounded-[18px] border px-4 py-3 text-left ${current === r.key ? "border-ink bg-soft" : "border-line bg-card"}`}
+            >
+              <b className="block text-sm font-semibold">{r.label}</b>
+              <span className="block text-xs text-muted">{r.sub}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {(current !== "admin" || owner) && (
+        <button type="button" className="btn mt-5" disabled={busy} onClick={remove}>
+          Remove from the club
+        </button>
+      )}
+    </>
   );
 }

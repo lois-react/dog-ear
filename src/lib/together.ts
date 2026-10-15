@@ -23,7 +23,12 @@ export type Member = {
   current_page: number | null;
   current_percent: number | null;
   progress_mode: "pages" | "percent" | null;
+  /** Book clubs only: owner (started it), admin, moderator or member. */
+  role?: ClubRole;
 };
+
+export type ClubRole = "owner" | "admin" | "moderator" | "member";
+export const ROLE_LABEL: Record<ClubRole, string> = { owner: "Started it", admin: "Admin", moderator: "Moderator", member: "Member" };
 
 export type BuddyRead = { id: string; book_id: string; created_by: string; starts_on: string; weeks: number };
 export type Club = { id: string; name: string; created_by: string; book_id: string | null };
@@ -38,6 +43,9 @@ export type ClubPost = {
   at_percent: number | null;
   book_pages: number | null;
   created_at: string | null;
+  /** Book clubs only. */
+  pinned?: boolean;
+  announcement?: boolean;
 };
 
 export const CLUB_MAX = 50;
