@@ -69,7 +69,7 @@ export function SystemCheck() {
     }
     try {
       const persisted = await navigator.storage?.persisted?.();
-      out.push({ label: "Files kept when space runs low", ok: persisted ?? null, detail: persisted ? "Yes" : "Not guaranteed (normal in Safari until you add to the home screen)" });
+      out.push({ label: "Files kept when space runs low", ok: persisted ? true : null, detail: persisted ? "Yes" : "Not guaranteed (normal in Safari until you add to the home screen)" });
     } catch {}
     const fonts = await fetch("/reader/fonts.css").then((r) => r.ok).catch(() => false);
     out.push({ label: "Book and handwriting fonts", ok: fonts, detail: fonts ? "Loading" : "Can't load /reader/fonts.css" });

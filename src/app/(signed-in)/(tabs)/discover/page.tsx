@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { TopBar } from "@/components/top-bar";
 import { PageTitle, Section } from "@/components/bits";
@@ -11,10 +11,21 @@ import { useUi } from "@/components/ui";
 import { SearchSheet } from "@/components/book-sheets";
 import { useProfile } from "@/components/profile-provider";
 import { useShelf } from "@/components/shelf-provider";
-import { supabaseBrowser } from "@/lib/supabase/client";
-import { readCache, readFresh, writeCache, writeFresh } from "@/lib/cache";
-import type { Found } from "@/lib/books";
-import { MOODS, SPOTLIGHTS, type TastedBook } from "@/lib/taste";
+import {
+  buildTopped,
+  cachedRow,
+  lovedRow,
+  moodRow,
+  orderTropes,
+  pickedSpec,
+  shared,
+  spotlightSpecs,
+  tropeList,
+  tropeRow,
+  type Tile,
+  type ToppedSpec,
+} from "@/lib/discover-data";
+import { MOODS, type TastedBook } from "@/lib/taste";
 
 const MOOD_ICON = {
   swoony: IconSwoon,
@@ -29,35 +40,16 @@ const MOOD_ICON = {
 export default function DiscoverPage() {
   const { openSheet } = useUi();
   const { profile } = useProfile();
-  const favTropes = profile?.fav_tropes ?? [];
   const [mood, setMood] = useState<string>("swoony");
   const [trope, setTrope] = useState<string | null>(null);
-  const moodBooks = useRemembered<TastedBook[]>(`mood:${mood}`, () =>
-    supabaseBrowser()
-      .rpc("discover_books", { p_mood: mood })
-      .then(({ data }) => data as TastedBook[] | null),
-  );
-  const tropes =
-    useRemembered<string[]>("tropes", () =>
-      supabaseBrowser()
-        .rpc("popular_tropes")
-        .then(({ data }) => (data ? (data as { trope: string }[]).map((t) => t.trope) : null)),
-    ) ?? [];
-  const loved = useRemembered<TastedBook[]>("loved", () =>
-    supabaseBrowser()
-      .rpc("friends_loved")
-      .then(({ data }) => data as TastedBook[] | null),
-  );
-
-  // Your favourite tropes come first.
-  const fav = new Set(favTropes.map((t) => t.toLowerCase()));
-  const ordered = [...tropes].sort((a, b) => Number(fav.has(b.toLowerCase())) - Number(fav.has(a.toLowerCase())));
+  const moodBooks = useRow<TastedBook[]>(`mood:${mood}`, moodRow(mood));
+  const tropes = useRow<string[]>("tropes", tropeList) ?? [];
+  const loved = useRow<TastedBook[]>("loved", lovedRow);
+  const ordered = orderTropes(tropes, profile?.fav_tropes ?? []);
   const activeTrope = trope && tropes.includes(trope) ? trope : (ordered[0] ?? null);
-  const tropeBooks = useRemembered<TastedBook[]>(activeTrope ? `trope:${activeTrope}` : null, () =>
-    supabaseBrowser()
-      .rpc("discover_books", { p_trope: activeTrope })
-      .then(({ data }) => data as TastedBook[] | null),
-  );
+  const tropeBooks = useRow<TastedBook[]>(activeTrope ? `trope:${activeTrope}` : null, activeTrope ? tropeRow(activeTrope) : null);
+  const picked = useMemo(() => pickedSpec(profile), [profile]);
+  const spotlights = useMemo(() => spotlightSpecs(profile), [profile]);
 
   return (
     <>
@@ -73,9 +65,9 @@ export default function DiscoverPage() {
         Search title or author
       </button>
 
-      <PickedForYou />
-      {SPOTLIGHTS.filter((sp) => profile?.spotlights.includes(sp.key)).map((sp) => (
-        <Spotlight key={sp.key} spotlight={sp} />
+      {picked && <ToppedRow spec={picked} title="Picked for you" note="from your favourites" first />}
+      {spotlights.map((sp, i) => (
+        <ToppedRow key={sp.key} spec={sp} title={sp.label} note="spotlight" first={!picked && i === 0} />
       ))}
 
       <Section title="What's your mood?" />
@@ -125,138 +117,61 @@ export default function DiscoverPage() {
   );
 }
 
-/** A Discover row's data: what was shown last time at once, then fresh from the server. */
-function useRemembered<T>(key: string | null, load: () => PromiseLike<T | null>) {
+/**
+ * A Discover row: shown at once from the phone (often prepared while you were
+ * on Home), then refreshed. A refresh already under way is joined, not repeated.
+ */
+function useRow<T>(key: string | null, load: (() => Promise<T | null>) | null) {
   const { userId } = useProfile();
   const [value, setValue] = useState<{ key: string; v: T } | null>(null);
-  const loader = useRef(load);
   useEffect(() => {
-    loader.current = load;
-  });
-  useEffect(() => {
-    if (!key || !userId) return;
+    if (!key || !userId || !load) return;
     let live = true;
-    const cached = readCache<T>(`discover:${key}`, userId);
+    const cached = cachedRow<T>(userId, key);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- showing the remembered row, then refreshing it
     if (cached) setValue({ key, v: cached });
-    loader.current().then((v) => {
-      if (!live || v === null) return;
-      setValue({ key, v });
-      writeCache(`discover:${key}`, userId, v);
+    shared(userId, key, load).then((v) => {
+      if (live && v !== null) setValue({ key, v });
     });
     return () => {
       live = false;
     };
+    // The loader is rebuilt every render; the key says when it really changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, userId]);
   return value && value.key === key ? value.v : null;
 }
 
-type Tile = TastedBook | (Found & { id?: undefined });
-
-/**
- * Pagecove's own matches first, topped up from the catalogues when there are few.
- * The last result shows at once; Pagecove's own picks appear as soon as they
- * arrive; catalogue searches are remembered for a day because they're slow.
- */
-function useTopped(rpc: (() => PromiseLike<{ data: unknown }>) | null, query: string | null, deps: string) {
-  const [books, setBooks] = useState<Tile[] | null>(null);
+/** Picked for you and spotlight rows: Pagecove's own matches, topped up from the catalogues. */
+function ToppedRow({ spec, title, note, first = false }: { spec: ToppedSpec; title: string; note: string; first?: boolean }) {
+  const { userId, profile } = useProfile();
   const { shelf } = useShelf();
-  const { profile, userId } = useProfile();
-  const favIds = profile?.favourite_books ?? [];
+  const [books, setBooks] = useState<Tile[] | null>(null);
   useEffect(() => {
-    if (!rpc || !userId) return;
-    const ctrl = new AbortController();
-    const rowKey = `discover:${deps}`;
-    const shown = readCache<Tile[]>(rowKey, userId);
+    if (!userId) return;
+    let live = true;
+    const cached = cachedRow<Tile[]>(userId, spec.key);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- showing the remembered row, then refreshing it
-    if (shown) setBooks(shown);
-    (async () => {
-      const catKey = `catalogue:${query}`;
-      const saved = query ? readFresh<Found[]>(catKey, userId, 24 * 3600e3) : null;
-      // Everything at once rather than one after another.
-      const search =
-        query && !saved
-          ? fetch(`/api/catalogue?q=${encodeURIComponent(query)}`, { signal: ctrl.signal })
-              .then((r) => (r.ok ? (r.json() as Promise<Found[]>) : []))
-              .then((found) => {
-                if (found.length) writeFresh(catKey, userId, found);
-                return found;
-              })
-              .catch(() => [] as Found[])
-          : Promise.resolve(saved ?? []);
-      const [{ data }, { data: favs }] = await Promise.all([
-        rpc(),
-        favIds.length ? supabaseBrowser().from("books").select("source, source_id").in("id", favIds) : Promise.resolve({ data: [] }),
-      ]);
-      // Never suggest your favourites or books already on your shelf.
-      const key = (b: { source: string; source_id: string | null }) => `${b.source}:${b.source_id}`;
-      const skip = new Set([
-        ...(shelf ?? []).map((e) => key(e.book)),
-        ...((favs as { source: string; source_id: string | null }[]) ?? []).map(key),
-      ]);
-      const own = ((data as TastedBook[] | null) ?? []).filter((b) => !skip.has(key(b)));
-      if (ctrl.signal.aborted) return;
-      if (own.length && !shown) setBooks(own);
-      const more = own.length < 6 ? await search : [];
-      if (ctrl.signal.aborted) return;
-      own.forEach((b) => skip.add(key(b)));
-      const row = [...own, ...more.filter((f) => !skip.has(key(f))).slice(0, 12 - own.length)];
-      setBooks(row);
-      writeCache(rowKey, userId, row);
-    })();
-    return () => ctrl.abort();
+    if (cached) setBooks(cached);
+    const ctx = { userId, favIds: profile?.favourite_books ?? [], shelf };
+    shared(userId, spec.key, () => buildTopped(spec, ctx, (own) => live && !cached && setBooks(own))).then((row) => {
+      if (live && row) setBooks(row);
+    });
+    return () => {
+      live = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [deps, shelf === null, userId]);
-  return books;
-}
-
-const GENRE_QUERY: Record<string, string> = {
-  "Sci-fi": "science fiction",
-  "Young adult": "young adult fiction",
-  Literary: "literary fiction",
-  Classic: "classics",
-};
-
-/** Books that share your favourite tropes and genres (from first-run setup). */
-function PickedForYou() {
-  const { profile } = useProfile();
-  const genre = profile?.fav_genres[0];
-  const has = !!profile && (profile.fav_tropes.length > 0 || profile.fav_genres.length > 0 || profile.favourite_books.length > 0);
-  const books = useTopped(
-    has ? () => supabaseBrowser().rpc("for_you") : null,
-    genre ? `subject:"${GENRE_QUERY[genre] ?? genre.toLowerCase()}"` : null,
-    has ? `${profile!.fav_tropes.join()}|${profile!.fav_genres.join()}|${profile!.favourite_books.join()}` : "",
-  );
-  if (!has) return null;
+  }, [spec.key, userId, shelf === null]);
   return (
     <>
-      <Section title="Picked for you" note="from your favourites" />
-      <Row books={books} />
-    </>
-  );
-}
-
-/** One row per spotlight the person chose. Never shown unless picked. */
-function Spotlight({ spotlight }: { spotlight: (typeof SPOTLIGHTS)[number] }) {
-  const books = useTopped(
-    () =>
-      supabaseBrowser().rpc("spotlight_books", {
-        p_words: spotlight.words,
-        p_genre: spotlight.key === "classics" ? "Classic" : null,
-      }),
-    spotlight.query,
-    spotlight.key,
-  );
-  return (
-    <>
-      <Section title={spotlight.label} note="spotlight" />
-      <Row books={books} />
+      <Section title={title} note={note} />
+      <Row books={books} eager={first} />
     </>
   );
 }
 
 /** A sideways-scrolling row of covers (prototype rowOf). */
-function Row({ books }: { books: Tile[] | null }) {
+function Row({ books, eager = false }: { books: Tile[] | null; eager?: boolean }) {
   const { saveFound } = useShelf();
   const { toast } = useUi();
   const router = useRouter();
@@ -275,10 +190,10 @@ function Row({ books }: { books: Tile[] | null }) {
   if (!books.length) return <p className="py-2.5 text-[13px] text-muted">Nothing here yet.</p>;
   return (
     <div className="no-scrollbar -mx-5 mt-3.5 flex gap-3.5 overflow-x-auto px-5 pt-1 pb-2.5">
-      {books.map((b) =>
+      {books.map((b, i) =>
         b.id ? (
           <Link key={b.id} href={`/book/${b.id}`} className="block w-[112px] min-w-0 flex-none text-left">
-            <Cover thumb book={b} />
+            <Cover thumb eager={eager && i < 4} book={b} />
             <div className="mt-2 line-clamp-2 text-xs leading-[1.25] font-semibold">{b.title}</div>
             {b.readers > 0 ? (
               <div className="mt-1 flex gap-1.5 text-[11px] text-muted">
@@ -306,7 +221,7 @@ function Row({ books }: { books: Tile[] | null }) {
               else toast("Couldn't open that book. Try again.");
             }}
           >
-            <Cover thumb book={b} />
+            <Cover thumb eager={eager && i < 4} book={b} />
             <div className="mt-2 line-clamp-2 text-xs leading-[1.25] font-semibold">{b.title}</div>
             <div className="truncate text-[11px] text-muted">{b.author}</div>
           </button>

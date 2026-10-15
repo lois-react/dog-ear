@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect } from "react";
+import { warmDiscover } from "@/lib/discover-data";
 import { TopBar } from "@/components/top-bar";
 import { Empty, Section } from "@/components/bits";
 import { HeroCard } from "@/components/hero-card";
@@ -18,8 +20,19 @@ import { TogetherHome } from "@/components/together-home";
 import { ContinueReadingCard } from "@/components/ebook-sheets";
 
 export default function HomePage() {
-  const { profile } = useProfile();
+  const { profile, userId } = useProfile();
   const { shelf } = useShelf();
+
+  // Once Home has settled, quietly prepare Discover so it opens instantly.
+  const ready = !!profile && !!userId && shelf !== null;
+  useEffect(() => {
+    if (!ready) return;
+    const t = setTimeout(() => {
+      warmDiscover({ userId: userId!, favIds: profile!.favourite_books, shelf }, profile!).catch(() => {});
+    }, 1500);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready]);
   const { openSheet } = useUi();
   const { sessions } = useStats();
   const shareQuote = useShareQuote();
