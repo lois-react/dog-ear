@@ -10,6 +10,7 @@ import { useProfile } from "@/components/profile-provider";
 import { useShelf } from "@/components/shelf-provider";
 import { useUi } from "@/components/ui";
 import { InviteMoreSheet } from "@/components/together-sheets";
+import { BuddyChat } from "@/components/buddy-chat";
 import { TogetherHeader, personOf } from "@/components/together-bits";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import type { Book } from "@/lib/books";
@@ -19,7 +20,7 @@ import { checkpoints, currentWeek, day, memberWhere, share, shortDate, type Budd
 export function BuddyView() {
   const { id } = useParams<{ id: string }>();
   const { profile } = useProfile();
-  const { loadBook } = useShelf();
+  const { loadBook, entry } = useShelf();
   const { openSheet, toast } = useUi();
   const router = useRouter();
   const [br, setBr] = useState<BuddyRead | null | undefined>(undefined);
@@ -113,6 +114,13 @@ export function BuddyView() {
             </button>
           </div>
         </Card>
+      )}
+
+      {me?.joined && profile && (
+        <>
+          <Section title="Chat" note="spoiler-safe" />
+          <BuddyChat buddyId={id} me={profile.id} people={people} mode={(book && entry(book.id)?.progress_mode) || "pages"} />
+        </>
       )}
 
       <Section title="Schedule" note={`${br.weeks} weeks`} />

@@ -67,10 +67,9 @@ export default function ShelfPage() {
         })}
       </div>
 
-      {upNext.length > 1 && (
-        <button
+      <button
           type="button"
-          onClick={() => openSheet(<PickSheet pile={upNext} />)}
+          onClick={() => openSheet(upNext.length > 1 ? <PickSheet pile={upNext} /> : <SearchSheet />)}
           className="mt-[26px] flex w-full items-center gap-3.5 rounded-[22px] border border-hair bg-card p-4 text-left shadow-card"
         >
           <span className="grid h-10 w-10 flex-none place-items-center rounded-full bg-hl">
@@ -78,12 +77,15 @@ export default function ShelfPage() {
           </span>
           <span>
             <b className="block text-[15px] font-semibold">Can&apos;t decide?</b>
-            <span className="text-xs text-muted">Let {APP_NAME} pick from your Up next pile</span>
+            <span className="text-xs text-muted">
+              {upNext.length > 1
+                ? `Let ${APP_NAME} pick from your Up next pile`
+                : `Put 2 or more books in Up next and ${APP_NAME} will pick your next read`}
+            </span>
           </span>
         </button>
-      )}
 
-      <button type="button" className={`btn ${upNext.length > 1 ? "mt-3.5" : "mt-[26px]"}`} onClick={() => openSheet(<SearchSheet />)}>
+      <button type="button" className="btn mt-3.5" onClick={() => openSheet(<SearchSheet />)}>
         Add a book
       </button>
     </>

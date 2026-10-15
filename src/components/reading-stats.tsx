@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Card } from "./bits";
 import { NoteCard } from "./note-card";
 import { ReplySheet } from "./note-sheets";
+import { noteMoreSheet } from "./safety-sheets";
 import { Section, Empty } from "./bits";
 import { useStats } from "./stats-provider";
 import { useUi } from "./ui";
@@ -96,6 +97,7 @@ export function ReadingStats() {
 /** Your own quotes and quotes you liked (prototype "Lines you saved"). */
 export function SavedLines() {
   const { openSheet } = useUi();
+  const { profile } = useProfile();
   const shareQuote = useShareQuote();
   const [lines, setLines] = useState<Note[] | null>(null);
   const load = () => savedLines(supabaseBrowser()).then((x) => x && setLines(x));
@@ -122,6 +124,7 @@ export function SavedLines() {
           onLike={like}
           onReply={(x) => openSheet(<ReplySheet note={x} bookTitle={x.book_title ?? ""} onChanged={load} />)}
           onShare={(x) => shareQuote(x)}
+          onMore={(x) => openSheet(noteMoreSheet(x, profile?.id, load))}
         />
       ))}
     </>
