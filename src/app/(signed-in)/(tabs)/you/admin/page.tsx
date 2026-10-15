@@ -8,6 +8,7 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { SUPABASE_URL } from "@/lib/supabase/env";
 import { ago } from "@/lib/notes";
 import { APP_NAME } from "@/config/app";
+import { SystemCheck } from "@/components/system-check";
 
 type Overview = {
   people: number;
@@ -90,6 +91,8 @@ export default function AdminPage() {
   return (
     <>
       <TogetherHeader kicker="Only you can see this" title="Admin" />
+
+      <SystemCheck />
 
       <div className="mt-4 grid grid-cols-2 gap-2.5">
         {stats.map(([label, n, sub]) => (
