@@ -98,6 +98,8 @@ Screens use the extra room on tablets and computers (wider pages, more books per
     - Avatars: the Dog-ear dog characters were replaced by your initial on a colour circle (avatar_url "dog:<n>" now picks a colour).
     - Phase 3 (done): tap a page's top corner to dog-ear it (private bookmarks in `dog_ears`, listed under Contents > Dog-ears); an optional soft page-turn sound made on the phone (Aa > Page-turn sound, off by default); a quiet reading timer that logs a session for time spent with the book open and in use, shown as minutes today and a gentle streak; a 9:16 tab map image of the book's edge with your coloured tabs (All my notes > Tab map). Quote cards and Define came with Phase 2.
 
+15. **Demo account** (done): Admin > Demo account makes "Lulu", a full account for screenshots and showing people around (real books looked up on the admin's phone, four friends, locked and open notes, a club, a buddy read, a streak, a busy bell). Demo logins carry `demo: true` in their app metadata; remove them from the same card. Database step: `supabase/live-setup/demo-account.sql`.
+
 Everything stays on free tiers. Ask Lois before adding anything that costs money. Every new screen follows the look of `design/prototype.html`.
 
 ## Working style
