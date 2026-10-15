@@ -62,6 +62,7 @@ export function ReaderView() {
   const [atEnd, setAtEnd] = useState(false);
   const [picked, setPicked] = useState<{ text: string; clear: () => void; cfi?: string } | null>(null);
   const [marking, setMarking] = useState<"highlight" | "underline" | null>(null);
+  const [hint, setHint] = useState(false);
   const [notes, setNotes] = useState<Note[]>([]);
   const [hands, setHands] = useState<Record<string, HandKey>>({});
   const [tick, setTick] = useState(0);
@@ -246,6 +247,7 @@ export function ReaderView() {
     },
     onSelect: (text, clear, cfi) => {
       setMarking(null);
+      setHint(false);
       setPicked({ text: text.slice(0, 1000), clear, cfi });
     },
     onMarkTap: (noteId) => {
@@ -380,6 +382,8 @@ export function ReaderView() {
 
   // Today's reading, gently: minutes today and a streak once there is one.
   // (Only once your sessions have loaded on the phone: the clock isn't read while the page is being built.)
+  // Is this page dog-eared? (Worked out again each time the page turns.)
+  const earHere = api ? ears.find((e) => api.onPage(e.cfi)) : undefined;
   let todayLine: string | null = null;
   if (sessions && ready) {
     const today = dayKey(Date.now());
@@ -658,6 +662,38 @@ export function ReaderView() {
           </div>
         ) : (
           <div className="mx-auto max-w-[560px]">
+            {/* The page's own actions, in plain sight. */}
+            {isEpub && (
+              <div className="mb-3 flex gap-2">
+                <button
+                  type="button"
+                  className={`flex flex-1 items-center justify-center gap-1.5 rounded-full border border-line py-2 text-[13px] font-semibold ${earHere ? "bg-ink text-inv" : ""}`}
+                  aria-pressed={!!earHere}
+                  onClick={() => (earHere ? unfold(earHere.id) : fold())}
+                >
+                  <svg aria-hidden="true" viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
+                    <path d="M6 3h8l4 4v14H6z" />
+                    <path d="M14 3v4h4" fill={earHere ? "currentColor" : "none"} />
+                  </svg>
+                  {earHere ? "Dog-eared" : "Dog-ear page"}
+                </button>
+                <button
+                  type="button"
+                  className={`flex flex-1 items-center justify-center gap-1.5 rounded-full border border-line py-2 text-[13px] font-semibold ${hint ? "bg-soft" : ""}`}
+                  aria-expanded={hint}
+                  onClick={() => setHint((h) => !h)}
+                >
+                  <span className="[&>svg]:h-[18px] [&>svg]:w-[18px]">{ToolIcons.highlight}</span>
+                  Highlight
+                </button>
+              </div>
+            )}
+            {isEpub && hint && (
+              <p className="mb-3 rounded-2xl bg-soft px-3.5 py-2.5 text-[13px] leading-snug" role="status">
+                Press and hold a word until it&apos;s selected, drag the handles to pick more, then tap{" "}
+                <b className="font-semibold">Highlight</b> in the bar that appears here.
+              </p>
+            )}
             <div
               className="relative h-1 rounded-full bg-soft"
               role="progressbar"
