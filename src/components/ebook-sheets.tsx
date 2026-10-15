@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Cover } from "./cover";
@@ -281,5 +282,51 @@ export function EbooksSheet() {
         Add an ebook
       </button>
     </>
+  );
+}
+
+/** Home: the ebook you were last reading on this device, one tap away. */
+export function ContinueReadingCard() {
+  const { profile } = useProfile();
+  const { shelf } = useShelf();
+  const [last, setLast] = useState<{ bookId: string; percent: number } | null>(null);
+
+  useEffect(() => {
+    if (!profile || !shelf) return;
+    let live = true;
+    (async () => {
+      const files = await listEbooks(profile.id);
+      const open = files.filter((f) => shelf.some((e) => e.book.id === f.bookId && e.status !== "read" && e.status !== "dnf"));
+      const withPlace = await Promise.all(open.map(async (f) => ({ f, place: await getPlace(profile.id, f.bookId) })));
+      withPlace.sort((a, b) => (b.place?.updated ?? b.f.added).localeCompare(a.place?.updated ?? a.f.added));
+      const top = withPlace[0];
+      if (live) setLast(top ? { bookId: top.f.bookId, percent: top.place?.percent ?? 0 } : null);
+    })();
+    return () => {
+      live = false;
+    };
+  }, [profile, shelf]);
+
+  const entry = last && shelf?.find((e) => e.book.id === last.bookId);
+  if (!last || !entry) return null;
+  return (
+    <Link
+      href={`/read/${last.bookId}`}
+      className="mt-4 flex items-center gap-3.5 rounded-[22px] border border-hair bg-card p-3 pr-4 shadow-card"
+    >
+      <span className="w-[46px] flex-none">
+        <Cover thumb book={entry.book} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[11px] font-medium text-muted">Continue reading</span>
+        <span className="block truncate text-[15px] font-semibold">{entry.book.title}</span>
+        <span className="mt-1.5 block h-1 overflow-hidden rounded-full bg-soft">
+          <span className="block h-full rounded-full bg-ink" style={{ width: `${Math.max(2, Math.round(last.percent))}%` }} />
+        </span>
+      </span>
+      <span className="flex-none rounded-full bg-ink px-4 py-2 text-[13px] font-semibold text-inv">
+        {last.percent >= 1 ? `${Math.round(last.percent)}%` : "Open"}
+      </span>
+    </Link>
   );
 }

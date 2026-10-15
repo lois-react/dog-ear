@@ -15,6 +15,7 @@ import { finishedThisYear } from "@/lib/books";
 import { last7, streak } from "@/lib/stats";
 import { useStats } from "@/components/stats-provider";
 import { TogetherHome } from "@/components/together-home";
+import { ContinueReadingCard } from "@/components/ebook-sheets";
 
 export default function HomePage() {
   const { profile } = useProfile();
@@ -33,6 +34,8 @@ export default function HomePage() {
         <Stat icon={<IconTarget />} label="Goal" value={finishedThisYear(shelf)} unit={`/${profile?.yearly_goal ?? "–"}`} />
         <Stat icon={<IconClock />} label="This week" value={sessions ? last7(sessions).minutes : 0} unit=" min" />
       </div>
+
+      <ContinueReadingCard />
 
       <Section title="Currently reading" note={`${reading.length} ${reading.length === 1 ? "book" : "books"}`} />
       {shelf === null ? (

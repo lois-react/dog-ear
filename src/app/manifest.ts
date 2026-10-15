@@ -11,7 +11,8 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: "/",
     scope: "/",
     display: "standalone",
-    orientation: "portrait",
+    // Any way round, so an iPad held sideways shows two pages like an open book.
+    orientation: "any",
     background_color: "#EFE9DF",
     theme_color: "#EFE9DF",
     icons: [

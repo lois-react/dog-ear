@@ -91,6 +91,12 @@ Screens use the extra room on tablets and computers (wider pages, more books per
     - **Guest preview:** a "Look around first" option on the sign-in page that opens a read-only demo like the prototype: sample books with real covers, sample notes and the spoiler lock. Nothing is saved; it ends with a sign-up prompt.
     - **Vercel Web Analytics** (free on the Hobby plan, within its monthly limit) to see visits, plus a "signed up" event so Lois can count sign-ups.
 
+14. **Reader upgrade: make reading feel like a real book** (Lois's plan, built one phase at a time, stopping after each for her to test on iPad)
+    - Phase 0 (done): renamed to Pagecove, with the new logo and icons. The app now lives at getpagecove.vercel.app (dog-ear-blond.vercel.app still works).
+    - Phase 1 (done): page turning by Curl (paper folds with your finger or Apple Pencil, drawn over two copies of the book so it follows the finger), Slide or Scroll; an Aa panel with Original, Paper, Sepia and Night themes, five book fonts, text size, line spacing and margins (saved on the device); two pages side by side on a sideways iPad; contents, search inside the book, and pages left in the chapter. Your exact place (EPUB CFI) syncs to `reading_places` so another device opens at the same spot. Home has a Continue reading card.
+    - Phase 2 (next): annotate on the book (highlight colours as tabs, margin notes in a handwriting font, Apple Pencil ink anchored to the text, voice notes on selections, share per note, friends in the margins, all my notes, export).
+    - Phase 3: dog-ear a page, quote cards from highlights, define a word, page sounds, gentle reading sessions, tab map.
+
 Everything stays on free tiers. Ask Lois before adding anything that costs money. Every new screen follows the look of `design/prototype.html`.
 
 ## Working style

@@ -4,6 +4,8 @@
  * Everything is keyed by account, so two people sharing a phone stay apart.
  */
 
+import { supabaseBrowser } from "./supabase/client";
+
 export type EbookKind = "epub" | "pdf";
 
 export type Ebook = {
@@ -180,7 +182,8 @@ export async function readDetails(
     } catch {}
     return { title: meta.title?.trim() || fallback, author: meta.creator?.trim() || "", pages: null, cover };
   } finally {
-    book.destroy();
+    // Let it finish reading the rest (contents, display options) before closing it.
+    book.ready.catch(() => {}).finally(() => book.destroy());
   }
 }
 
@@ -188,4 +191,18 @@ export async function loadPdfjs() {
   const pdfjs = await import("pdfjs-dist");
   pdfjs.GlobalWorkerOptions.workerSrc = "/reader/pdf.worker.min.mjs";
   return pdfjs;
+}
+
+/** Your exact place in a book as saved to your account, so other devices can pick it up. */
+export type ServerPlace = { cfi: string; percent: number | null; updated: string };
+
+export async function getServerPlace(bookId: string): Promise<ServerPlace | null> {
+  const { data } = await supabaseBrowser().from("reading_places").select("cfi, percent, updated_at").eq("book_id", bookId).maybeSingle();
+  return data ? { cfi: data.cfi, percent: data.percent === null ? null : Number(data.percent), updated: data.updated_at } : null;
+}
+
+export async function saveServerPlace(userId: string, bookId: string, cfi: string, percent: number | null) {
+  await supabaseBrowser()
+    .from("reading_places")
+    .upsert({ user_id: userId, book_id: bookId, cfi, percent: percent === null ? null : Math.round(percent * 100) / 100, updated_at: new Date().toISOString() });
 }

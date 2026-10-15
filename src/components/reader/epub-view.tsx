@@ -1,166 +1,617 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import type { Book as EpubBook, Rendition, Contents } from "epubjs";
-import { readerTheme, type ReaderHandlers } from "./reader-bits";
+import type { Book as EpubBook, Rendition, Contents, NavItem } from "epubjs";
+import { MARGINS, THEMES, bookCss, type ReaderPrefs } from "@/lib/reader-prefs";
+import { curl, toPath, toPoints, type Pt, type Rect } from "./curl-geometry";
+import type { ReaderApi, ReaderHandlers, SearchHit, TocItem } from "./reader-bits";
+
+type Dir = "next" | "prev";
+type Loc = {
+  start: { cfi: string; href: string; displayed: { page: number; total: number } };
+  end: { cfi: string; href: string; displayed: { page: number; total: number } };
+  atStart?: boolean;
+  atEnd?: boolean;
+};
+
+const SPREAD_WIDTH = 900; // two pages side by side from this width (iPad in landscape)
+const TOP = 56; // room for the controls above and below the page
+const BOTTOM = 64;
+const reducedMotion = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+const ease = (t: number) => 1 - Math.pow(1 - t, 3);
 
 /**
- * An EPUB, one screen at a time. Swipe or tap the left and right edges to
- * turn the page, tap the middle for the controls, and select text to save a
- * quote.
+ * An EPUB that reads like a real book. Three ways to turn pages:
+ * - Curl: hold the right (or left) edge and the paper folds over with your
+ *   finger or Apple Pencil, showing the next page underneath. Tap an edge to
+ *   turn with the same animation.
+ * - Slide: the page slides across, following your finger.
+ * - Scroll: one long column, top to bottom.
+ * Tap the middle for the controls; select text to save a quote.
  */
 export function EpubView({
   file,
   startCfi,
   savedLocations,
-  fontSize,
+  prefs,
   handlers,
 }: {
   file: Blob;
   startCfi?: string;
   savedLocations?: string;
-  fontSize: number;
+  prefs: ReaderPrefs;
   handlers: ReaderHandlers;
 }) {
-  const el = useRef<HTMLDivElement>(null);
-  const rendition = useRef<Rendition | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const topLayer = useRef<HTMLDivElement>(null);
+  const topTarget = useRef<HTMLDivElement>(null);
+  const underLayer = useRef<HTMLDivElement>(null);
+  const underTarget = useRef<HTMLDivElement>(null);
+  const flapSvg = useRef<SVGSVGElement>(null);
+  const flapPoly = useRef<SVGPolygonElement>(null);
+  const flapGrad = useRef<SVGLinearGradientElement>(null);
+  const shadePoly = useRef<SVGPolygonElement>(null);
+  const shadeGrad = useRef<SVGLinearGradientElement>(null);
+
   const h = useRef(handlers);
+  const p = useRef(prefs);
   useEffect(() => {
     h.current = handlers;
+    p.current = prefs;
   });
 
+  // Everything the page-turning needs, outside React so it can run every frame.
+  const st = useRef({
+    book: null as EpubBook | null,
+    a: null as Rendition | null, // the page you see
+    b: null as Rendition | null, // the page underneath (next or previous), for curl and slide
+    loc: null as Loc | null,
+    cfi: startCfi ?? "",
+    mapped: false,
+    measuring: Promise.resolve() as Promise<unknown>,
+    toc: [] as TocItem[],
+    neighbour: { key: "", ready: Promise.resolve() as Promise<unknown>, ok: false },
+    busy: false,
+    drag: null as null | { dir: Dir; id: number; x0: number; y0: number; t0: number; corner: Pt; finger: Pt; moved: boolean; last: { x: number; t: number } },
+    frame: 0,
+  });
+
+  const mode = prefs.turn === "scroll" ? "scroll" : "pages";
+
+  /* ---------- Opening the book (once per file) ---------- */
   useEffect(() => {
-    let book: EpubBook | null = null;
+    const s = st.current;
     let cancelled = false;
-    let mapped = false; // percentages are only right once the page map is complete
-    let measuring: Promise<unknown> = Promise.resolve();
     (async () => {
       const ePub = (await import("epubjs")).default;
-      book = ePub(await file.arrayBuffer());
-      if (cancelled || !el.current) return;
-      const r = book.renderTo(el.current, {
+      const book = ePub(await file.arrayBuffer());
+      if (cancelled) return book.destroy();
+      s.book = book;
+      await book.ready;
+      if (cancelled) return;
+      const flat: TocItem[] = [];
+      const walk = (items: NavItem[], depth: number) =>
+        items.forEach((i) => {
+          flat.push({ label: i.label.trim(), href: i.href, depth });
+          if (i.subitems?.length) walk(i.subitems, depth + 1);
+        });
+      walk(book.navigation?.toc ?? [], 0);
+      s.toc = flat;
+      window.dispatchEvent(new Event("pc-book-open"));
+    })();
+    return () => {
+      cancelled = true;
+      const b = s.book;
+      s.book = null;
+      if (b)
+        b.opened
+          .then(() => s.measuring)
+          .then(() => b.destroy())
+          .catch(() => {});
+    };
+  }, [file]);
+
+  /* ---------- Showing it: a rendition per layer, rebuilt when the turn style changes between pages and scroll ---------- */
+  useEffect(() => {
+    const s = st.current;
+    let cancelled = false;
+    let made: Rendition[] = [];
+
+    function styleRendition(r: Rendition) {
+      r.hooks.content.register((c: Contents) => {
+        const link = c.document.createElement("link");
+        link.rel = "stylesheet";
+        link.href = `${location.origin}/reader/fonts.css`;
+        c.document.head.appendChild(link);
+      });
+      r.themes.default(bookCss(p.current) as never);
+      r.themes.fontSize(`${p.current.size}%`);
+    }
+
+    function make(el: HTMLElement): Rendition {
+      const r = s.book!.renderTo(el, {
         width: "100%",
         height: "100%",
-        flow: "paginated",
-        // Two pages side by side on a wide screen (iPad, computer), one on a phone.
-        spread: "auto",
-        minSpreadWidth: 900,
         allowScriptedContent: false,
+        ...(mode === "scroll"
+          ? { manager: "continuous", flow: "scrolled", spread: "none" }
+          : { flow: "paginated", spread: "auto", minSpreadWidth: SPREAD_WIDTH }),
       });
-      rendition.current = r;
-      h.current.onControls?.({ next: () => r.next(), prev: () => r.prev() });
+      styleRendition(r);
+      made.push(r);
+      return r;
+    }
 
-      // Poppins and the app's colours inside the book's page.
-      r.hooks.content.register((c: Contents) => {
-        const style = c.document.createElement("style");
-        style.textContent = [400, 600, 700]
-          .map(
-            (w) => `@font-face{font-family:Poppins;font-weight:${w};src:url(${location.origin}/reader/poppins-${w}.woff2) format("woff2")}`,
-          )
-          .join("");
-        c.document.head.appendChild(style);
-      });
-      const t = readerTheme();
-      r.themes.default({
-        body: {
-          "font-family": "Poppins, sans-serif !important",
-          color: `${t.ink} !important`,
-          background: `${t.page} !important`,
-          "line-height": "1.7 !important",
-        },
-        "p, li, span, div": { "font-family": "Poppins, sans-serif !important", color: `${t.ink} !important` },
-        a: { color: `${t.ink} !important` },
-        "::selection": { background: t.hl },
-      });
-      r.themes.fontSize(`${fontSize}%`);
+    async function start() {
+      if (!s.book || !topTarget.current) return;
+      const a = make(topTarget.current);
+      s.a = a;
+      s.neighbour = { key: "", ready: Promise.resolve(), ok: false };
+      if (mode === "pages" && underTarget.current) s.b = make(underTarget.current);
 
-      // Turning pages: swipe, or tap an edge. Tapping the middle shows the controls.
+      h.current.onControls?.(api);
+
+      // Swipes and taps that land on the words themselves (the edges have their own areas).
       let sx = 0;
       let sy = 0;
-      r.on("touchstart", (e: TouchEvent) => {
+      let st0 = 0;
+      a.on("touchstart", (e: TouchEvent) => {
         sx = e.changedTouches[0].screenX;
         sy = e.changedTouches[0].screenY;
+        st0 = Date.now();
       });
-      r.on("touchend", (e: TouchEvent) => {
+      a.on("touchend", (e: TouchEvent) => {
+        if (mode === "scroll") return;
         const dx = e.changedTouches[0].screenX - sx;
         const dy = e.changedTouches[0].screenY - sy;
-        if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) {
-          if (dx < 0) r.next();
-          else r.prev();
-        }
+        if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5 && Date.now() - st0 < 700) turn(dx < 0 ? "next" : "prev");
       });
-      r.on("click", (e: MouseEvent) => {
+      a.on("click", (e: MouseEvent) => {
         const sel = (e.view as Window | null)?.getSelection?.();
         if (sel && !sel.isCollapsed) return;
-        const x = e.screenX - window.screenX;
-        const w = window.innerWidth;
-        if (x < w * 0.25) r.prev();
-        else if (x > w * 0.75) r.next();
-        else h.current.onToggleChrome();
+        h.current.onToggleChrome();
       });
-      r.on("keyup", (e: KeyboardEvent) => {
-        if (e.key === "ArrowRight") r.next();
-        if (e.key === "ArrowLeft") r.prev();
-      });
-
-      r.on("selected", async (cfiRange: string, contents: Contents) => {
-        const range = await book!.getRange(cfiRange);
+      a.on("keyup", onKey);
+      a.on("selected", async (cfiRange: string, contents: Contents) => {
+        const range = await s.book?.getRange(cfiRange);
         const text = range?.toString().replace(/\s+/g, " ").trim();
         if (text) h.current.onSelect(text, () => contents.window.getSelection()?.removeAllRanges());
       });
-
-      r.on("relocated", (loc: { start: { cfi: string; percentage: number }; atEnd: boolean }) => {
-        const pct = mapped ? book!.locations.percentageFromCfi(loc.start.cfi) : null;
-        h.current.onMove({ cfi: loc.start.cfi, share: pct, atEnd: loc.atEnd });
+      a.on("relocated", (loc: Loc) => {
+        s.loc = loc;
+        s.cfi = loc.start.cfi;
+        report();
+        if (mode === "pages") setTimeout(() => prepare("next"), 120);
       });
 
-      measuring = r.display(startCfi || undefined);
-      await measuring;
+      s.measuring = a.display(s.cfi || undefined);
+      await s.measuring;
       if (cancelled) return;
       h.current.onReady();
 
       // A page map makes percentages exact. Work it out once, then reuse it.
-      if (savedLocations) book.locations.load(savedLocations);
-      else {
-        measuring = book.locations.generate(1200);
-        await measuring;
-        if (!cancelled) h.current.onLocations(book.locations.save());
+      if (!s.mapped) {
+        const book = s.book;
+        if (savedLocations) book.locations.load(savedLocations);
+        else {
+          s.measuring = book.locations.generate(1200);
+          await s.measuring;
+          if (cancelled || !s.book) return;
+          h.current.onLocations(book.locations.save());
+        }
+        s.mapped = true;
+        report();
       }
-      mapped = true;
-      if (!cancelled) {
-        const cur = r.currentLocation() as unknown as { start?: { cfi: string } };
-        if (cur?.start?.cfi) h.current.onMove({ cfi: cur.start.cfi, share: book.locations.percentageFromCfi(cur.start.cfi), atEnd: false });
-      }
-    })();
+    }
+
+    const onOpen = () => start();
+    if (s.book?.isOpen) start();
+    else window.addEventListener("pc-book-open", onOpen, { once: true });
     return () => {
       cancelled = true;
-      rendition.current = null;
-      // Closing while the book is still opening or being measured: let that
-      // finish first, or the library trips over its own half-cleared parts.
-      const b = book;
-      if (b)
-        b.opened
-          .then(() => measuring)
-          .then(() => b.destroy())
-          .catch(() => {});
+      window.removeEventListener("pc-book-open", onOpen);
+      made.forEach((r) => {
+        try {
+          r.destroy();
+        } catch {}
+      });
+      made = [];
+      s.a = null;
+      s.b = null;
     };
-    // Only reload when the file changes; size changes are applied below.
+    // Rebuilt only when switching between pages and scroll; other settings apply below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [file]);
+  }, [file, mode]);
 
+  /* ---------- Settings that apply without reopening the book ---------- */
+  const typography = `${prefs.theme}|${prefs.font}|${prefs.spacing}|${prefs.size}|${prefs.margins}`;
   useEffect(() => {
-    rendition.current?.themes.fontSize(`${fontSize}%`);
-  }, [fontSize]);
+    const s = st.current;
+    const rs = [s.a, s.b].filter(Boolean) as Rendition[];
+    if (!rs.length) return;
+    rs.forEach((r) => {
+      r.themes.default(bookCss(p.current) as never);
+      r.themes.fontSize(`${p.current.size}%`);
+    });
+    // Text reflows; settle, then keep your place.
+    const t = setTimeout(() => {
+      rs.forEach((r) => {
+        try {
+          (r as unknown as { resize: () => void }).resize();
+        } catch {}
+      });
+      s.neighbour.key = "";
+      if (s.cfi) s.a?.display(s.cfi);
+    }, 250);
+    return () => clearTimeout(t);
+  }, [typography]);
 
-  // Arrow keys on a computer, before the book has been tapped.
+  /* ---------- Where you are ---------- */
+  function report() {
+    const s = st.current;
+    const loc = s.loc;
+    if (!loc || !s.book) return;
+    const share = s.mapped ? s.book.locations.percentageFromCfi(loc.start.cfi) : null;
+    const left = loc.end.displayed ? Math.max(0, loc.end.displayed.total - loc.end.displayed.page) : null;
+    h.current.onMove({ cfi: loc.start.cfi, share, atEnd: !!loc.atEnd, pagesLeft: left, chapter: chapterOf(loc.start.href) });
+  }
+
+  function chapterOf(href: string) {
+    const toc = st.current.toc;
+    const file = href.split("#")[0];
+    const hit = toc.find((t) => t.href.split("#")[0] === file);
+    if (hit) return hit.label;
+    // Not in the contents: the last chapter that comes before it.
+    const spine = (st.current.book?.spine as unknown as { spineItems?: { href: string }[] })?.spineItems ?? [];
+    const at = spine.findIndex((i) => i.href === file);
+    for (let i = at - 1; i >= 0; i--) {
+      const prev = toc.find((t) => t.href.split("#")[0] === spine[i].href);
+      if (prev) return prev.label;
+    }
+    return null;
+  }
+
+  /* ---------- The page underneath ---------- */
+  function prepare(dir: Dir) {
+    const s = st.current;
+    const b = s.b;
+    if (!b || !s.cfi) return Promise.resolve(false);
+    const key = `${s.cfi}|${dir}`;
+    if (s.neighbour.key === key) return s.neighbour.ready.then(() => s.neighbour.ok);
+    s.neighbour = { key, ok: false, ready: Promise.resolve() };
+    s.neighbour.ready = b
+      .display(s.cfi)
+      .then(() => (dir === "next" ? b.next() : b.prev()))
+      .then(() => {
+        if (s.neighbour.key === key) s.neighbour.ok = true;
+      })
+      .catch(() => {});
+    return s.neighbour.ready.then(() => s.neighbour.ok);
+  }
+
+  /* ---------- Geometry of the page(s) on screen ---------- */
+  function pages(): { all: Rect; spread: boolean; mid: number } {
+    const r = box.current!.getBoundingClientRect();
+    const spread = r.width >= SPREAD_WIDTH && mode === "pages";
+    return { all: { x0: 0, y0: 0, x1: r.width, y1: r.height }, spread, mid: r.width / 2 };
+  }
+
+  function turningPage(dir: Dir): Rect {
+    const { all, spread, mid } = pages();
+    if (!spread) return all;
+    return dir === "next" ? { ...all, x0: mid } : { ...all, x1: mid };
+  }
+
+  /* ---------- Drawing a frame of the curl or slide ---------- */
+  function draw(dir: Dir, finger: Pt | null, corner: Pt | null) {
+    const s = st.current;
+    const top = topLayer.current;
+    const under = underLayer.current;
+    if (!top || !under) return;
+    const style = p.current.turn;
+    if (!finger || !corner) {
+      top.style.clipPath = "";
+      top.style.transform = "";
+      under.style.transform = "";
+      under.style.visibility = "hidden";
+      flapSvg.current?.setAttribute("visibility", "hidden");
+      return;
+    }
+    under.style.visibility = s.neighbour.ok ? "visible" : "hidden";
+    if (style === "slide") {
+      const w = pages().all.x1;
+      const dx = finger.x - corner.x;
+      top.style.transform = `translate3d(${dx}px,0,0)`;
+      under.style.transform = `translate3d(${dx + (dir === "next" ? w : -w)}px,0,0)`;
+      return;
+    }
+    const page = turningPage(dir);
+    const c = curl(page, corner, finger);
+    if (!c) return draw(dir, null, null);
+    const { all, spread, mid } = pages();
+    const rest = spread ? (dir === "next" ? { ...all, x1: mid } : { ...all, x0: mid }) : null;
+    const restPath = rest ? `M${rest.x0} ${rest.y0}H${rest.x1}V${rest.y1}H${rest.x0}Z` : "";
+    // An empty path would mean "no clipping", so a fully turned page clips to nothing.
+    top.style.clipPath = `path('${restPath}${toPath(c.keep) || "M0 0Z"}')`;
+    const svg = flapSvg.current!;
+    svg.setAttribute("visibility", "visible");
+    flapPoly.current!.setAttribute("points", toPoints(c.flap));
+    // The back of the paper: darker in the fold, lighter where it catches the light.
+    const reach = Math.max(40, c.travel / 2);
+    const g = flapGrad.current!;
+    g.setAttribute("x1", String(c.mid.x));
+    g.setAttribute("y1", String(c.mid.y));
+    g.setAttribute("x2", String(c.mid.x + c.normal.x * reach));
+    g.setAttribute("y2", String(c.mid.y + c.normal.y * reach));
+    // A soft shadow cast on the page underneath, along the fold.
+    const sh = shadeGrad.current!;
+    const depth = Math.min(46, 10 + c.travel / 8);
+    sh.setAttribute("x1", String(c.mid.x));
+    sh.setAttribute("y1", String(c.mid.y));
+    sh.setAttribute("x2", String(c.mid.x - c.normal.x * depth));
+    sh.setAttribute("y2", String(c.mid.y - c.normal.y * depth));
+    shadePoly.current!.setAttribute("points", toPoints(lifted(page, c)));
+  }
+
+  // The part of the page that has lifted away (where the shadow falls).
+  function lifted(page: Rect, c: NonNullable<ReturnType<typeof curl>>): Pt[] {
+    return c.flap.map((q) => {
+      const s = (q.x - c.mid.x) * c.normal.x + (q.y - c.mid.y) * c.normal.y;
+      return { x: q.x - 2 * s * c.normal.x, y: q.y - 2 * s * c.normal.y };
+    });
+  }
+
+  function cornerFor(dir: Dir, y: number): Pt {
+    const page = turningPage(dir);
+    // Holding near the top or bottom lifts that corner; the middle lifts the edge.
+    const h0 = page.y1 - page.y0;
+    const cy = y < page.y0 + h0 * 0.2 ? page.y0 : y > page.y1 - h0 * 0.2 ? page.y1 : y;
+    return { x: dir === "next" ? page.x1 : page.x0, y: cy };
+  }
+
+  // Where the finger ends up when the page has turned all the way over.
+  function endFor(dir: Dir, corner: Pt): Pt {
+    const page = turningPage(dir);
+    if (p.current.turn === "slide") {
+      const w = pages().all.x1;
+      return { x: corner.x + (dir === "next" ? -w : w), y: corner.y };
+    }
+    const w = page.x1 - page.x0;
+    return { x: dir === "next" ? page.x1 - 2 * w : page.x0 + 2 * w, y: corner.y };
+  }
+
+  function animate(dir: Dir, from: Pt, to: Pt, corner: Pt, ms: number): Promise<void> {
+    const s = st.current;
+    return new Promise((resolve) => {
+      if (reducedMotion()) return resolve();
+      const t0 = performance.now();
+      const step = (now: number) => {
+        const t = Math.min(1, (now - t0) / ms);
+        const k = ease(t);
+        // A little lift in the middle of the turn, like real paper.
+        const arc = p.current.turn === "curl" ? Math.sin(Math.PI * k) * -24 * (corner.y > pages().all.y1 / 2 ? 1 : -1) : 0;
+        draw(dir, { x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k + arc }, corner);
+        if (t < 1) s.frame = requestAnimationFrame(step);
+        else resolve();
+      };
+      s.frame = requestAnimationFrame(step);
+    });
+  }
+
+  async function commit(dir: Dir) {
+    const s = st.current;
+    const a = s.a;
+    if (!a) return;
+    await (dir === "next" ? a.next() : a.prev());
+    // Let the new page paint before uncovering it.
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    draw(dir, null, null);
+  }
+
+  function blocked(dir: Dir) {
+    const loc = st.current.loc;
+    return dir === "next" ? !!loc?.atEnd : !!loc?.atStart;
+  }
+
+  /** Turns a page with the chosen animation (taps, keys, buttons, quick swipes). */
+  async function turn(dir: Dir) {
+    const s = st.current;
+    const a = s.a;
+    if (!a || s.busy) return;
+    if (mode === "scroll" || reducedMotion() || blocked(dir)) {
+      if (dir === "next") a.next();
+      else a.prev();
+      return;
+    }
+    s.busy = true;
+    try {
+      const ok = await prepare(dir);
+      if (!ok) {
+        await (dir === "next" ? a.next() : a.prev());
+        return;
+      }
+      const { all } = pages();
+      const corner = cornerFor(dir, all.y1 * 0.92);
+      const start = { x: corner.x + (dir === "next" ? -6 : 6), y: corner.y - 4 };
+      await animate(dir, start, endFor(dir, corner), corner, p.current.turn === "curl" ? 520 : 320);
+      await commit(dir);
+    } finally {
+      s.busy = false;
+    }
+  }
+
+  /* ---------- Holding an edge: the page follows your finger or Pencil ---------- */
+  function onDown(e: React.PointerEvent, dir: Dir) {
+    const s = st.current;
+    if (s.busy || mode === "scroll" || blocked(dir)) return;
+    const r = box.current!.getBoundingClientRect();
+    const x = e.clientX - r.left;
+    const y = e.clientY - r.top;
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    s.drag = { dir, id: e.pointerId, x0: x, y0: y, t0: performance.now(), corner: cornerFor(dir, y), finger: { x, y }, moved: false, last: { x, t: performance.now() } };
+    prepare(dir);
+  }
+
+  function onMove(e: React.PointerEvent) {
+    const s = st.current;
+    const d = s.drag;
+    if (!d || e.pointerId !== d.id) return;
+    const r = box.current!.getBoundingClientRect();
+    const x = e.clientX - r.left;
+    const y = e.clientY - r.top;
+    if (!d.moved && Math.hypot(x - d.x0, y - d.y0) < 8) return;
+    if (!d.moved) {
+      d.moved = true;
+      s.busy = true;
+    }
+    d.last = { x: d.finger.x, t: performance.now() };
+    // The finger may start a little in from the edge; the paper still starts at the edge.
+    d.finger = { x: d.corner.x + (x - d.x0), y: d.corner.y + (y - d.y0) };
+    cancelAnimationFrame(s.frame);
+    s.frame = requestAnimationFrame(() => draw(d.dir, d.finger, d.corner));
+  }
+
+  async function onUp(e: React.PointerEvent) {
+    const s = st.current;
+    const d = s.drag;
+    if (!d || e.pointerId !== d.id) return;
+    s.drag = null;
+    if (!d.moved) return void turn(d.dir); // a tap
+    const page = turningPage(d.dir);
+    const w = p.current.turn === "slide" ? pages().all.x1 : page.x1 - page.x0;
+    const pulled = d.dir === "next" ? d.corner.x - d.finger.x : d.finger.x - d.corner.x;
+    const speed = (d.finger.x - d.last.x) / Math.max(1, performance.now() - d.last.t); // px per ms
+    const flick = d.dir === "next" ? speed < -0.35 : speed > 0.35;
+    const go = (pulled > w * 0.3 || flick) && (await prepare(d.dir));
+    try {
+      if (go) {
+        await animate(d.dir, d.finger, endFor(d.dir, d.corner), d.corner, 260);
+        await commit(d.dir);
+      } else {
+        await animate(d.dir, d.finger, { x: d.corner.x, y: d.corner.y }, d.corner, 220);
+        draw(d.dir, null, null);
+      }
+    } finally {
+      s.busy = false;
+    }
+  }
+
+  function onKey(e: KeyboardEvent) {
+    if (e.key === "ArrowRight") turn("next");
+    if (e.key === "ArrowLeft") turn("prev");
+  }
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "ArrowRight") rendition.current?.next();
-      if (e.key === "ArrowLeft") rendition.current?.prev();
-    };
     window.addEventListener("keyup", onKey);
     return () => window.removeEventListener("keyup", onKey);
-  }, []);
+  });
 
-  return <div ref={el} className="h-full w-full" data-testid="epub" />;
+  /* ---------- What the reader screen can ask for ---------- */
+  const api: ReaderApi = {
+    next: () => turn("next"),
+    prev: () => turn("prev"),
+    goTo: async (target: string) => {
+      const s = st.current;
+      await s.a?.display(target);
+    },
+    toc: () => st.current.toc,
+    search: async (q: string) => {
+      const book = st.current.book;
+      if (!book || q.trim().length < 2) return [];
+      const items = (book.spine as unknown as { spineItems: SpineItem[] }).spineItems;
+      const hits: SearchHit[] = [];
+      for (const item of items) {
+        try {
+          await item.load(book.load.bind(book));
+          for (const f of item.find(q.trim())) hits.push({ cfi: f.cfi, excerpt: f.excerpt.trim(), chapter: chapterOf(item.href) });
+          item.unload();
+        } catch {}
+        if (hits.length >= 200) break;
+      }
+      return hits;
+    },
+    flash: (cfi: string) => {
+      const a = st.current.a;
+      if (!a) return;
+      a.annotations.highlight(cfi, {}, () => {}, "pc-hit", { fill: "#E9C46A", "fill-opacity": "0.45" });
+      setTimeout(() => a.annotations.remove(cfi, "highlight"), 4000);
+    },
+  };
+
+  const c = THEMES[prefs.theme].colours;
+  const [mx, mxWide] = MARGINS[prefs.margins].px;
+  const pad = `calc(${TOP}px + env(safe-area-inset-top)) var(--pc-mx) calc(${BOTTOM}px + env(safe-area-inset-bottom))`;
+  const layerStyle = { padding: pad, background: c.page } as const;
+
+  return (
+    <div
+      ref={box}
+      className="relative h-full w-full overflow-hidden"
+      style={{ background: c.page, ["--pc-mx" as string]: `${mx}px`, ["--pc-mx-wide" as string]: `${mxWide}px` }}
+      data-testid="epub"
+    >
+      <style>{`@media (min-width: 768px){[data-testid=epub]{--pc-mx: var(--pc-mx-wide) !important}}`}</style>
+      {mode === "pages" && (
+        <div ref={underLayer} className="absolute inset-0" style={{ ...layerStyle, visibility: "hidden" }} aria-hidden="true">
+          <div ref={underTarget} className="mx-auto h-full w-full max-w-[1200px]" />
+        </div>
+      )}
+      <div ref={topLayer} className="absolute inset-0 will-change-transform" style={layerStyle}>
+        <div ref={topTarget} className="mx-auto h-full w-full max-w-[1200px]" />
+      </div>
+
+      {/* The back of the turning page, and its shadow. */}
+      <svg ref={flapSvg} className="pointer-events-none absolute inset-0 h-full w-full" visibility="hidden" aria-hidden="true">
+        <defs>
+          <linearGradient ref={shadeGrad} id="pc-shade" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stopColor="#000" stopOpacity={THEMES[prefs.theme].dark ? 0.6 : 0.28} />
+            <stop offset="1" stopColor="#000" stopOpacity="0" />
+          </linearGradient>
+          <linearGradient ref={flapGrad} id="pc-flap" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stopColor={THEMES[prefs.theme].dark ? "#1a1a1a" : shade(c.page, 0.86)} />
+            <stop offset="0.35" stopColor={THEMES[prefs.theme].dark ? "#262626" : shade(c.page, 0.97)} />
+            <stop offset="1" stopColor={THEMES[prefs.theme].dark ? "#1e1e1e" : c.page} />
+          </linearGradient>
+          <filter id="pc-flap-shadow" x="-20%" y="-20%" width="140%" height="140%">
+            <feDropShadow dx="0" dy="0" stdDeviation="6" floodOpacity={THEMES[prefs.theme].dark ? 0.7 : 0.22} />
+          </filter>
+        </defs>
+        <polygon ref={shadePoly} fill="url(#pc-shade)" />
+        <polygon ref={flapPoly} fill="url(#pc-flap)" filter="url(#pc-flap-shadow)" />
+      </svg>
+
+      {/* The page edges: hold and drag to turn, or tap. */}
+      {mode === "pages" &&
+        (["prev", "next"] as const).map((dir) => (
+          <div
+            key={dir}
+            role="button"
+            tabIndex={-1}
+            aria-label={dir === "prev" ? "Previous page" : "Next page"}
+            onPointerDown={(e) => onDown(e, dir)}
+            onPointerMove={onMove}
+            onPointerUp={onUp}
+            onPointerCancel={onUp}
+            className={`absolute top-0 bottom-0 w-[24%] touch-none select-none ${dir === "prev" ? "left-0" : "right-0"}`}
+            data-testid={`edge-${dir}`}
+          />
+        ))}
+    </div>
+  );
+}
+
+type SpineItem = {
+  href: string;
+  load: (request: unknown) => Promise<unknown>;
+  unload: () => void;
+  find: (q: string) => { cfi: string; excerpt: string }[];
+};
+
+/** A colour a little darker (k < 1), for the shading on the back of the page. */
+function shade(hex: string, k: number) {
+  const n = parseInt(hex.slice(1), 16);
+  const ch = (v: number) =>
+    Math.round(v * k)
+      .toString(16)
+      .padStart(2, "0");
+  return `#${ch((n >> 16) & 255)}${ch((n >> 8) & 255)}${ch(n & 255)}`;
 }
