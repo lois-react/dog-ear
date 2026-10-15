@@ -145,6 +145,10 @@ export function EpubView({
         link.rel = "stylesheet";
         link.href = `${location.origin}/reader/fonts.css`;
         c.document.head.appendChild(link);
+        // Sideways finger movement is for turning pages, not scrolling the page.
+        const touch = c.document.createElement("style");
+        touch.textContent = "html,body{touch-action:pan-y pinch-zoom}";
+        c.document.head.appendChild(touch);
       });
       r.themes.default(bookCss(p.current) as never);
       r.themes.fontSize(`${p.current.size}%`);
@@ -177,24 +181,40 @@ export function EpubView({
       let sx = 0;
       let sy = 0;
       let st0 = 0;
+      let touchMs = 0; // how long the last touch was held
+      const selecting = (w: Window | null | undefined) => {
+        const sel = w?.getSelection?.();
+        return !!sel && !sel.isCollapsed;
+      };
       a.on("touchstart", (e: TouchEvent) => {
-        sx = e.changedTouches[0].screenX;
-        sy = e.changedTouches[0].screenY;
+        sx = e.changedTouches[0].clientX;
+        sy = e.changedTouches[0].clientY;
         st0 = Date.now();
       });
       a.on("touchend", (e: TouchEvent) => {
-        if (mode === "scroll") return;
-        const dx = e.changedTouches[0].screenX - sx;
-        const dy = e.changedTouches[0].screenY - sy;
-        if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5 && Date.now() - st0 < 700) turn(dx < 0 ? "next" : "prev");
+        touchMs = Date.now() - st0;
+        if (mode === "scroll" || e.touches.length) return;
+        // Selecting text (or dragging its handles) never turns the page.
+        if (selecting((e.target as Node | null)?.ownerDocument?.defaultView)) return;
+        const dx = e.changedTouches[0].clientX - sx;
+        const dy = e.changedTouches[0].clientY - sy;
+        if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 2 && touchMs < 500) turn(dx < 0 ? "next" : "prev");
       });
       a.on("click", (e: MouseEvent) => {
-        const sel = (e.view as Window | null)?.getSelection?.();
-        if (sel && !sel.isCollapsed) return;
-        // A tap on one of your highlights opens it instead.
+        if (selecting(e.view as Window | null)) return;
+        // A long press is for selecting words, never a tap.
+        if (touchMs > 450 && Date.now() - st0 < 2000) return;
         const fr = ((e.view as Window | null)?.frameElement as HTMLElement | null)?.getBoundingClientRect();
-        if (fr && tapThrough(fr.left + e.clientX, fr.top + e.clientY)) return;
-        h.current.onToggleChrome();
+        if (!fr) return h.current.onToggleChrome();
+        const x = fr.left + e.clientX;
+        // A tap on one of your highlights or margin notes opens it.
+        if (tapThrough(x, fr.top + e.clientY)) return;
+        // A quick tap near the sides turns the page; the middle shows the controls.
+        const b = box.current?.getBoundingClientRect();
+        const rel = b ? (x - b.left) / b.width : 0.5;
+        if (mode === "pages" && rel < 0.2) turn("prev");
+        else if (mode === "pages" && rel > 0.8) turn("next");
+        else h.current.onToggleChrome();
       });
       a.on("keyup", onKey);
       a.on("selected", async (cfiRange: string, contents: Contents) => {
@@ -544,7 +564,8 @@ export function EpubView({
     s.drag = null;
     if (!d.moved) {
       // A tap: on a note in the margin or a highlight near the edge, open that; otherwise turn.
-      if (tapThrough(e.clientX, e.clientY) || !d.canTurn) return;
+      // Holding still for a while isn't a tap, so it doesn't turn the page.
+      if (tapThrough(e.clientX, e.clientY) || !d.canTurn || performance.now() - d.t0 > 450) return;
       return void turn(d.dir);
     }
     const page = turningPage(d.dir);
@@ -564,6 +585,24 @@ export function EpubView({
     } finally {
       s.busy = false;
     }
+  }
+
+  // Taps in the page's own margins (outside the words): quick ones turn the page.
+  const marginTap = useRef<{ x: number; y: number; t: number } | null>(null);
+  function onMarginDown(e: React.PointerEvent) {
+    marginTap.current = e.target === topLayer.current ? { x: e.clientX, y: e.clientY, t: performance.now() } : null;
+  }
+  function onMarginUp(e: React.PointerEvent) {
+    const m = marginTap.current;
+    marginTap.current = null;
+    if (!m || e.target !== topLayer.current || penMode) return;
+    if (performance.now() - m.t > 450 || Math.hypot(e.clientX - m.x, e.clientY - m.y) > 10) return;
+    if (tapThrough(e.clientX, e.clientY)) return;
+    const b = box.current!.getBoundingClientRect();
+    const rel = (e.clientX - b.left) / b.width;
+    if (mode === "pages" && rel < 0.2) turn("prev");
+    else if (mode === "pages" && rel > 0.8) turn("next");
+    else h.current.onToggleChrome();
   }
 
   /** Opens whatever of yours is under a tap (a margin note, a highlight). True if something was there. */
@@ -716,7 +755,13 @@ export function EpubView({
           <div ref={underTarget} className="mx-auto h-full w-full max-w-[1200px]" />
         </div>
       )}
-      <div ref={topLayer} className="absolute inset-0 will-change-transform" style={layerStyle}>
+      <div
+        ref={topLayer}
+        className="absolute inset-0 will-change-transform"
+        style={layerStyle}
+        onPointerDown={onMarginDown}
+        onPointerUp={onMarginUp}
+      >
         <div ref={topTarget} className="mx-auto h-full w-full max-w-[1200px]" />
         {children}
       </div>
@@ -754,7 +799,9 @@ export function EpubView({
             onPointerMove={onMove}
             onPointerUp={onUp}
             onPointerCancel={onUp}
-            className={`absolute top-0 bottom-0 w-[24%] touch-none select-none ${dir === "prev" ? "left-0" : "right-0"}`}
+            // Only the outer margin: the words themselves stay free for selecting.
+            className={`absolute top-0 bottom-0 touch-none select-none ${dir === "prev" ? "left-0" : "right-0"}`}
+            style={{ width: `min(56px, max(26px, var(${dir === "prev" ? "--pc-ml" : "--pc-mr"})))` }}
             data-testid={`edge-${dir}`}
           />
         ))}
