@@ -668,7 +668,7 @@ export function AnnotationSheet({
 
   return (
     <>
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 pr-11">
         {t && <span className="h-3.5 w-3.5 rounded-full" style={{ background: t.colour }} />}
         <h3 className="text-xl">
           {t ? `${t.name} · ${t.label}` : note.kind === "ink" ? "Pencil sketch" : note.kind === "voice" ? "Voice note" : "Your note"}
@@ -842,7 +842,7 @@ export function MyNotesSheet({
 
   return (
     <>
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 pr-11">
         <h3 className="flex-1 text-xl">All my notes</h3>
         {onTabMap && notes.some((n) => n.tab) && (
           <button type="button" className="pill" onClick={onTabMap}>
