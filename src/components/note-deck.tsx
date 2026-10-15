@@ -13,6 +13,21 @@ import { toggleLike } from "./use-notes";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { feedNotes, type Note } from "@/lib/notes";
 
+/**
+ * Open notes first as the server sends them, with locked ones (friends further
+ * ahead) mixed in every third card, so the spoiler lock shows up early.
+ */
+function mixLocked(all: Note[]) {
+  const open = all.filter((n) => !n.locked);
+  const locked = all.filter((n) => n.locked);
+  const out: Note[] = [];
+  while (open.length || locked.length) {
+    out.push(...open.splice(0, out.length === 0 ? 1 : 2));
+    if (locked.length) out.push(locked.shift()!);
+  }
+  return out;
+}
+
 // Stacked cards behind the top one (prototype .card[data-d]).
 const DEPTH = [
   { transform: "none", opacity: 1 },
@@ -39,7 +54,7 @@ export function NoteDeck({ onShare }: { onShare?: (n: Note) => void }) {
   useEffect(() => {
     const prev = lastKey.current;
     lastKey.current = key;
-    if (prev === null || (prev !== key && prev !== "?")) feedNotes(supabaseBrowser()).then((n) => n && setNotes(n));
+    if (prev === null || (prev !== key && prev !== "?")) feedNotes(supabaseBrowser()).then((n) => n && setNotes(mixLocked(n)));
   }, [key]);
 
   if (!notes) return <div className="h-[330px] rounded-[24px] bg-soft" aria-hidden="true" />;
@@ -56,7 +71,7 @@ export function NoteDeck({ onShare }: { onShare?: (n: Note) => void }) {
     setNotes((ns) => ns?.map((x) => (x.id === note.id ? updated : x)) ?? ns);
   }
 
-  const reload = () => feedNotes(supabaseBrowser()).then((x) => x && setNotes(x));
+  const reload = () => feedNotes(supabaseBrowser()).then((x) => x && setNotes(mixLocked(x)));
 
   return (
     <>
