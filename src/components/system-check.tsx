@@ -59,10 +59,15 @@ export function SystemCheck() {
       detail: p3 ? "Not set up yet. Run reader-phase-3.sql in Supabase." : "Dog-eared pages can save",
     });
     const chat = await col("buddy_messages", "text");
+    const views = chat ?? (await col("buddy_messages", "chapter"));
     out.push({
-      label: "Database: buddy read chat",
-      ok: !chat,
-      detail: chat ? "Not set up yet. Run buddy-chat.sql in Supabase." : "Buddy reads have a spoiler-safe chat",
+      label: "Database: chat and by chapter",
+      ok: !views,
+      detail: chat
+        ? "Not set up yet. Run buddy-chat.sql, then conversations.sql, in Supabase."
+        : views
+          ? "Almost: run conversations.sql in Supabase."
+          : "Clubs and buddy reads can be read as a chat or by chapter",
     });
     if (!p2) {
       const { data, error } = await supabase.rpc("book_notes", { p_book: "00000000-0000-0000-0000-000000000000" });

@@ -10,7 +10,7 @@ import { useProfile } from "@/components/profile-provider";
 import { useShelf } from "@/components/shelf-provider";
 import { useUi } from "@/components/ui";
 import { InviteMoreSheet } from "@/components/together-sheets";
-import { BuddyChat } from "@/components/buddy-chat";
+import { Conversation, type Said } from "@/components/conversation";
 import { TogetherHeader, personOf } from "@/components/together-bits";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import type { Book } from "@/lib/books";
@@ -27,6 +27,17 @@ export function BuddyView() {
   const [book, setBook] = useState<Book | null>(null);
   const [people, setPeople] = useState<Member[]>([]);
   const [today, setToday] = useState<Date | null>(null);
+  const [chat, setChat] = useState<Said[] | null>(null);
+  const [chatMissing, setChatMissing] = useState(false);
+
+  const loadChat = useCallback(async () => {
+    const { data, error } = await supabaseBrowser().rpc("buddy_chat", { p_buddy: id });
+    if (error) {
+      setChatMissing(true);
+      return setChat([]);
+    }
+    setChat((data as Said[]) ?? []);
+  }, [id]);
 
   const load = useCallback(async () => {
     const supabase = supabaseBrowser();
@@ -42,7 +53,8 @@ export function BuddyView() {
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     load();
-  }, [load]);
+    loadChat();
+  }, [load, loadChat]);
 
   if (br === undefined || (br && !today)) return null;
   if (br === null)
@@ -64,6 +76,25 @@ export function BuddyView() {
     if (error) return toast("Couldn't join. Try again.");
     toast("You're in");
     load();
+  }
+
+  async function send(text: string, chapter: number | null) {
+    const { error } = await supabaseBrowser()
+      .from("buddy_messages")
+      .insert({ buddy_id: id, user_id: profile!.id, chapter, text: text.slice(0, 1000) });
+    if (error) return chatMissing ? "Chat isn't switched on yet (the buddy-chat database step)." : "Couldn't send. Check your connection.";
+    await loadChat();
+    return null;
+  }
+
+  async function del(messageId: string) {
+    const { error } = await supabaseBrowser().from("buddy_messages").delete().eq("id", messageId);
+    if (error) {
+      toast("Couldn't delete. Try again.");
+      return "error";
+    }
+    setChat((c) => c?.filter((x) => x.id !== messageId) ?? c);
+    return null;
   }
 
   async function leave() {
@@ -117,10 +148,15 @@ export function BuddyView() {
       )}
 
       {me?.joined && profile && (
-        <>
-          <Section title="Chat" note="spoiler-safe" />
-          <BuddyChat buddyId={id} me={profile.id} people={people} mode={(book && entry(book.id)?.progress_mode) || "pages"} />
-        </>
+        <Conversation
+          items={chat}
+          people={people}
+          me={profile.id}
+          mode={(book && entry(book.id)?.progress_mode) || "pages"}
+          onSend={send}
+          onDelete={del}
+          onRefresh={loadChat}
+        />
       )}
 
       <Section title="Schedule" note={`${br.weeks} weeks`} />
