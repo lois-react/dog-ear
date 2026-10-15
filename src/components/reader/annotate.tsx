@@ -810,10 +810,13 @@ export function MyNotesSheet({
   notes,
   book,
   onJump,
+  onTabMap,
 }: {
   notes: Note[];
   book: { title: string; author: string };
   onJump?: (note: Note) => void;
+  /** Make the shareable tab map image. */
+  onTabMap?: () => void;
 }) {
   const { closeSheet, toast } = useUi();
   const [filter, setFilter] = useState<TabKey | "all" | "ink">("all");
@@ -841,6 +844,11 @@ export function MyNotesSheet({
     <>
       <div className="flex items-center gap-2">
         <h3 className="flex-1 text-xl">All my notes</h3>
+        {onTabMap && notes.some((n) => n.tab) && (
+          <button type="button" className="pill" onClick={onTabMap}>
+            Tab map
+          </button>
+        )}
         <button type="button" className="pill" onClick={exportMd} disabled={!notes.length}>
           Export
         </button>

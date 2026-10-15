@@ -148,27 +148,12 @@ export function EpubView({
 
     function styleRendition(r: Rendition) {
       r.hooks.content.register((c: Contents) => {
-        // Watch the selection ourselves: iPhone doesn't always announce it to the library.
+        // Watch the selection ourselves: iPhone doesn't always announce it.
         let timer = 0;
         c.document.addEventListener("selectionchange", () => {
           if (r !== s.a) return;
-          const now = c.window.getSelection();
-          if (now && !now.isCollapsed) s.selectedAt = Date.now();
-          else s.lastSelection = ""; // cleared: the same words can be picked again
           window.clearTimeout(timer);
-          timer = window.setTimeout(() => {
-            const sel = c.window.getSelection();
-            if (!sel || sel.isCollapsed || !sel.rangeCount) return;
-            const text = sel.toString().replace(/\s+/g, " ").trim();
-            if (!text) return;
-            let cfi: string | undefined;
-            try {
-              cfi = c.cfiFromRange(sel.getRangeAt(0));
-            } catch {}
-            if (cfi === s.lastSelection) return;
-            s.lastSelection = cfi ?? text;
-            h.current.onSelect(text, () => c.window.getSelection()?.removeAllRanges(), cfi);
-          }, 350);
+          timer = window.setTimeout(() => checkSelection(c), 300);
         });
         const link = c.document.createElement("link");
         link.rel = "stylesheet";
@@ -299,6 +284,38 @@ export function EpubView({
     // Rebuilt only when switching between pages and scroll; other settings apply below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [file, mode]);
+
+  /** Reports newly selected text (and where it is) to the reader screen. */
+  function checkSelection(c: Contents) {
+    const s = st.current;
+    const sel = c.window?.getSelection();
+    if (!sel || sel.isCollapsed || !sel.rangeCount) {
+      s.lastSelection = ""; // cleared: the same words can be picked again
+      return;
+    }
+    s.selectedAt = Date.now();
+    const text = sel.toString().replace(/\s+/g, " ").trim();
+    if (!text) return;
+    let cfi: string | undefined;
+    try {
+      cfi = c.cfiFromRange(sel.getRangeAt(0));
+    } catch {}
+    const id = cfi ?? text;
+    if (id === s.lastSelection) return;
+    s.lastSelection = id;
+    h.current.onSelect(text, () => c.window.getSelection()?.removeAllRanges(), cfi);
+  }
+
+  // iPhone doesn't always tell the page when text is selected inside the
+  // book, so look twice a second while the book is open.
+  useEffect(() => {
+    const t = setInterval(() => {
+      const a = st.current.a;
+      if (!a || document.visibilityState !== "visible") return;
+      for (const c of a.getContents() as unknown as Contents[]) checkSelection(c);
+    }, 500);
+    return () => clearInterval(t);
+  }, []);
 
   /* ---------- Settings that apply without reopening the book ---------- */
   const typography = `${prefs.theme}|${prefs.font}|${prefs.spacing}|${prefs.size}|${prefs.margins}|${prefs.marginNotes}`;

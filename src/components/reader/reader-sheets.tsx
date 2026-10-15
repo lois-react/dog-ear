@@ -15,6 +15,7 @@ import {
   type TurnStyle,
 } from "@/lib/reader-prefs";
 import type { ReaderApi, SearchHit } from "./reader-bits";
+import type { DogEar } from "@/lib/dog-ears";
 
 const TURNS: { key: TurnStyle; label: string; note: string }[] = [
   { key: "curl", label: "Curl", note: "Paper folds over as you drag" },
@@ -170,19 +171,97 @@ export function AppearanceSheet() {
       <p className="mt-2 text-xs text-muted">
         {TURNS.find((t) => t.key === prefs.turn)!.note}. On an iPad held sideways you see two pages, like an open book.
       </p>
+
+      <Switch
+        label="Page-turn sound"
+        sub="A soft paper sound when you turn a page"
+        on={prefs.sounds}
+        onChange={(sounds) => set({ sounds })}
+      />
+      <Switch
+        label="Room for notes on tablets"
+        sub="A wide margin beside the text for your notes"
+        on={prefs.marginNotes}
+        onChange={(marginNotes) => set({ marginNotes })}
+      />
     </>
   );
 }
 
+function Switch({ label, sub, on, onChange }: { label: string; sub: string; on: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} onClick={() => onChange(!on)} className="mt-5 flex w-full items-center gap-3 text-left">
+      <span className="flex-1">
+        <span className="block text-sm font-semibold">{label}</span>
+        <span className="block text-xs text-muted">{sub}</span>
+      </span>
+      <span className={`relative h-[30px] w-[50px] flex-none rounded-full transition-colors ${on ? "bg-ink" : "bg-soft"}`}>
+        <span className={`absolute top-[3px] h-6 w-6 rounded-full bg-card shadow-seg transition-[left] ${on ? "left-[23px]" : "left-[3px]"}`} />
+      </span>
+    </button>
+  );
+}
+
 /** The book's table of contents. */
-export function ContentsSheet({ api, current }: { api: ReaderApi; current: string | null }) {
+export function ContentsSheet({
+  api,
+  current,
+  ears = [],
+  onUnfold,
+}: {
+  api: ReaderApi;
+  current: string | null;
+  ears?: DogEar[];
+  onUnfold?: (id: string) => void;
+}) {
   const { closeSheet } = useUi();
+  const [tab, setTab] = useState<"chapters" | "ears">("chapters");
   const toc = api.toc();
   return (
     <>
       <h3 className="text-xl">Contents</h3>
-      {!toc.length && <p className="mt-2 text-sm text-muted">This book doesn&apos;t list its chapters.</p>}
-      <nav className="mt-3 flex flex-col" aria-label="Chapters">
+      <div className="mt-3">
+        <Segmented
+          label="Show"
+          value={tab}
+          options={[
+            { key: "chapters", label: "Chapters" },
+            { key: "ears", label: `Dog-ears${ears.length ? ` (${ears.length})` : ""}` },
+          ]}
+          onPick={setTab}
+        />
+      </div>
+      {tab === "ears" && (
+        <div className="mt-3 flex flex-col">
+          {!ears.length && (
+            <p className="text-sm text-muted">No folded pages yet. Tap the top corner of a page to dog-ear it, like folding the corner of a real book.</p>
+          )}
+          {ears.map((e) => (
+            <div key={e.id} className="flex items-center gap-2 border-b border-hair">
+              <button
+                type="button"
+                className="min-w-0 flex-1 py-3 text-left"
+                onClick={async () => {
+                  closeSheet();
+                  await api.goTo(e.cfi);
+                }}
+              >
+                <span className="block text-xs text-muted">
+                  {[e.chapter, e.percent !== null ? `${Math.round(Number(e.percent))}%` : null].filter(Boolean).join(" · ")}
+                </span>
+                {e.excerpt && <span className="mt-0.5 line-clamp-2 block text-sm">{e.excerpt}</span>}
+              </button>
+              {onUnfold && (
+                <button type="button" className="pill flex-none" onClick={() => onUnfold(e.id)}>
+                  Unfold
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+      {tab === "chapters" && !toc.length && <p className="mt-2 text-sm text-muted">This book doesn&apos;t list its chapters.</p>}
+      <nav className={`mt-3 flex flex-col ${tab === "chapters" ? "" : "hidden"}`} aria-label="Chapters">
         {toc.map((t, i) => {
           const on = current !== null && t.label === current;
           return (

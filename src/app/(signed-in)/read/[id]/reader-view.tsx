@@ -28,7 +28,13 @@ import {
   VoiceAnnotationSheet,
   type InkControls,
 } from "@/components/reader/annotate";
-import { useShareQuote } from "@/components/share-sheet";
+import { ShareSheet, useShareQuote } from "@/components/share-sheet";
+import { DogEarCorner } from "@/components/reader/dog-ear";
+import { useStats } from "@/components/stats-provider";
+import { foldPage, listDogEars, unfoldPage, type DogEar } from "@/lib/dog-ears";
+import { streak, dayKey } from "@/lib/stats";
+import { tabMapCard } from "@/lib/cards";
+import { APP_SLUG } from "@/config/app";
 import { INK_COLOURS, TABS, handwritingOf, saveAnnotation, useHandwriting, type HandKey, type TabKey } from "@/lib/annotations";
 import type { Note } from "@/lib/notes";
 import { supabaseBrowser } from "@/lib/supabase/client";
@@ -42,7 +48,7 @@ export function ReaderView() {
   const { id } = useParams<{ id: string }>();
   const { profile } = useProfile();
   const { loadBook, entry, setPage, setPercent, setStatus } = useShelf();
-  const { openSheet, toast } = useUi();
+  const { openSheet, closeSheet, toast } = useUi();
   const finishSheet = useFinishSheet();
   const [prefs] = useReaderPrefs();
   const [book, setBook] = useState<Book | null>(null);
@@ -61,6 +67,8 @@ export function ReaderView() {
   const [tick, setTick] = useState(0);
   const [pen, setPen] = useState<{ on: boolean; colour: string; erasing: boolean }>({ on: false, colour: "currentColor", erasing: false });
   const ink = useRef<InkControls | null>(null);
+  const [ears, setEars] = useState<DogEar[]>([]);
+  const { sessions, log } = useStats();
   const shareQuote = useShareQuote();
   const [api, setApi] = useState<ReaderApi | null>(null);
   const userId = profile?.id;
@@ -79,6 +87,53 @@ export function ReaderView() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- loading the book's notes when it opens
     if (userId) loadNotes();
   }, [userId, loadNotes]);
+  useEffect(() => {
+    if (userId) listDogEars(id).then((e) => e && setEars(e));
+  }, [userId, id]);
+
+  /* ---------- A quiet reading timer: time with the book open and in use ---------- */
+  const reading = useRef({ ms: 0, last: 0, since: "", startShare: null as number | null });
+  const [minutesNow, setMinutesNow] = useState(0);
+  const flushSession = useCallback(async () => {
+    const r = reading.current;
+    const minutes = Math.round(r.ms / 60000);
+    if (minutes < 1 || !book) return;
+    const s0 = r.startShare;
+    const s1 = pending.current ?? exact.current?.share ?? null;
+    const pages = book.pages && s0 !== null && s1 !== null ? Math.max(0, Math.round((s1 - s0) * book.pages)) : 0;
+    const started = r.since;
+    r.ms = 0;
+    r.since = "";
+    r.startShare = s1;
+    await log({ book_id: book.id, minutes: Math.min(720, minutes), pages: Math.min(5000, pages), started_at: started || new Date().toISOString() });
+  }, [book, log]);
+  useEffect(() => {
+    if (!ready) return;
+    const r = reading.current;
+    const busy = () => (r.last = Date.now());
+    busy();
+    window.addEventListener("pointerdown", busy);
+    const t = setInterval(() => {
+      // Counts only while the book is on screen and you've touched it in the last 3 minutes.
+      if (document.visibilityState !== "visible" || Date.now() - r.last > 3 * 60e3) return;
+      if (!r.since) r.since = new Date().toISOString();
+      if (r.startShare === null) r.startShare = exact.current?.share ?? null;
+      r.ms += 15000;
+      setMinutesNow(Math.floor(r.ms / 60000));
+    }, 15000);
+    const hide = () => document.visibilityState === "hidden" && flushSession();
+    document.addEventListener("visibilitychange", hide);
+    return () => {
+      clearInterval(t);
+      window.removeEventListener("pointerdown", busy);
+      document.removeEventListener("visibilitychange", hide);
+      flushSession();
+    };
+  }, [ready, flushSession]);
+  // Turning pages counts as reading too.
+  useEffect(() => {
+    reading.current.last = Date.now();
+  }, [tick]);
   const allHands = useMemo(() => (userId ? { ...hands, [userId]: myHand } : hands), [hands, userId, myHand]);
   const mine = useMemo(() => notes.filter((n) => n.user_id === userId), [notes, userId]);
   const marks: MarkSpec[] = useMemo(
@@ -257,6 +312,44 @@ export function ReaderView() {
     return { book_id: id, ...here(), cfi: picked!.cfi!, quote: picked!.text };
   }
 
+  async function fold() {
+    const h = api?.here();
+    if (!h) return;
+    const r = await foldPage({ book_id: id, cfi: h.cfi, percent: h.share === null ? null : h.share * 100, chapter: h.chapter, excerpt: h.excerpt });
+    if ("error" in r) return toast(r.error!);
+    setEars((e) => [...e, r.ear!].sort((a, b) => Number(a.percent ?? 0) - Number(b.percent ?? 0)));
+    toast("Page dog-eared");
+  }
+
+  async function unfold(earId: string) {
+    const err = await unfoldPage(earId);
+    if (err) return toast(err);
+    setEars((e) => e.filter((x) => x.id !== earId));
+    toast("Page unfolded");
+  }
+
+  function tabMap() {
+    if (!book) return;
+    const at = (n: Note) =>
+      n.percent !== null && n.percent !== undefined ? Number(n.percent) / 100 : n.page && book.pages ? n.page / book.pages : 0;
+    const tabbed = mine.filter((n) => n.tab);
+    openSheet(
+      <ShareSheet
+        title="Your tab map"
+        filename={`${APP_SLUG}-tab-map.png`}
+        make={() =>
+          tabMapCard({
+            title: book.title,
+            author: book.author,
+            cover: book.cover_url,
+            tabs: tabbed.map((n) => ({ at: at(n), colour: TABS[n.tab!].colour })),
+            legend: (Object.keys(TABS) as TabKey[]).map((k) => ({ label: TABS[k].label, colour: TABS[k].colour, count: tabbed.filter((n) => n.tab === k).length })),
+          })
+        }
+      />,
+    );
+  }
+
   function openNote(n: Note) {
     if (n.user_id !== userId) return openSheet(<FriendNoteSheet note={n} bookTitle={book?.title ?? ""} onChanged={loadNotes} />);
     openSheet(
@@ -283,6 +376,16 @@ export function ReaderView() {
         ? "Last page of this chapter"
         : `${chapter.left} ${chapter.left === 1 ? "page" : "pages"} left in this chapter`
       : null;
+
+  // Today's reading, gently: minutes today and a streak once there is one.
+  // (Only once your sessions have loaded on the phone: the clock isn't read while the page is being built.)
+  let todayLine: string | null = null;
+  if (sessions && ready) {
+    const today = dayKey(Date.now());
+    const total = sessions.filter((x) => dayKey(x.started_at) === today).reduce((a, x) => a + x.minutes, 0) + minutesNow;
+    const days = streak(sessions);
+    if (total > 0) todayLine = `${total} min today${days >= 2 ? ` · ${days}-day streak` : ""}`;
+  }
 
   // The controls take the reading theme's colours too.
   const theme = prefs ? THEMES[prefs.theme] : null;
@@ -338,6 +441,16 @@ export function ReaderView() {
               {api && userId && (
                 <>
                   <MarginLayer api={api} notes={notes} myId={userId} hands={allHands} tick={tick} onOpen={openNote} />
+                  {!pen.on && prefs.turn !== "scroll" && theme && (
+                    <DogEarCorner
+                      api={api}
+                      ears={ears}
+                      tick={tick}
+                      colours={{ page: theme.colours.page, ink: theme.colours.ink, dark: theme.dark }}
+                      onFold={fold}
+                      onUnfold={unfold}
+                    />
+                  )}
                   <InkLayer
                     api={api}
                     inks={mine.filter((n) => n.kind === "ink")}
@@ -381,7 +494,7 @@ export function ReaderView() {
             <button
               type="button"
               aria-label="Contents"
-              onClick={() => openSheet(<ContentsSheet api={api} current={chapter.name} />)}
+              onClick={() => openSheet(<ContentsSheet api={api} current={chapter.name} ears={ears} onUnfold={(eid) => (unfold(eid), closeSheet())} />)}
               className={round}
             >
               <IconList className="h-[18px] w-[18px]" />
@@ -401,6 +514,7 @@ export function ReaderView() {
                       await api.goTo(n.cfi!);
                       api.flash(n.cfi!);
                     }}
+                    onTabMap={tabMap}
                   />,
                 )
               }
@@ -560,7 +674,10 @@ export function ReaderView() {
                   </button>
                 )}
                 <span className="min-w-0">
-                  <span className="block truncate">{where || "Working out pages…"}</span>
+                  <span className="block truncate">
+                    {where || "Working out pages…"}
+                    {todayLine && <span> · {todayLine}</span>}
+                  </span>
                   {chapterLeft && <span className="block truncate text-[11px]">{chapterLeft}</span>}
                 </span>
                 {isEpub && prefs?.turn !== "scroll" && (
