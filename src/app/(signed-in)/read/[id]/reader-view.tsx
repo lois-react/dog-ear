@@ -174,9 +174,9 @@ export function ReaderView() {
   if (file === null)
     return (
       <main className="mx-auto max-w-[460px] px-5 pt-16 text-center">
-        <h1 className="text-xl">This book isn&apos;t on this phone</h1>
+        <h1 className="text-xl">This book isn&apos;t on this device</h1>
         <p className="mt-2 text-sm text-muted">
-          Ebook files stay on the phone you added them on. Add the file again from the book&apos;s page to read it here.
+          Ebook files stay on the device you added them on. On iPhone and iPad, Safari and the home screen app also keep separate files. Add the file again from the book&apos;s page to read it here.
         </p>
         <Link href={`/book/${id}`} className="btn mt-6 block">
           Back to the book

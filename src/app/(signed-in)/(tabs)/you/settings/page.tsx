@@ -65,7 +65,7 @@ export default function SettingsPage() {
           onClick={() => openSheet(<ReadingPrefsSheet />)}
         />
         <SheetRow
-          title="Ebooks on this phone"
+          title="Ebooks on this device"
           sub={`Read your own EPUB and PDF files right in ${APP_NAME}`}
           onClick={() => openSheet(<EbooksSheet />)}
         />

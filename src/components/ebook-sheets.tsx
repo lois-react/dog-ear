@@ -33,6 +33,22 @@ function checkFile(file: File | undefined): { kind: EbookKind } | { error: strin
   return { kind };
 }
 
+/** Why a file didn't save, in words people can act on. */
+function saveError(e: unknown) {
+  const name = (e as { name?: string })?.name;
+  if (name === "QuotaExceededError") return "There isn't room on this device for that file. Remove an ebook in Settings, or free up space.";
+  return "That file didn't save on this device. Close the app, open it again and try once more.";
+}
+
+/** Files added in Safari and in the home screen app are kept apart on iPhone and iPad. */
+function inHomeScreenApp() {
+  try {
+    return matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
+  } catch {
+    return false;
+  }
+}
+
 /** Add a brand new book from an EPUB or PDF file, then open it. */
 export function UploadEbookSheet() {
   const { profile } = useProfile();
@@ -85,9 +101,9 @@ export function UploadEbookSheet() {
     }
     try {
       await saveEbook(profile.id, id, file.f, file.kind);
-    } catch {
+    } catch (e) {
       setBusy(false);
-      return setError("There isn't room on this phone for that file.");
+      return setError(saveError(e));
     }
     setBusy(false);
     closeSheet();
@@ -99,7 +115,7 @@ export function UploadEbookSheet() {
     <>
       <h3 className="text-xl">Read your own ebook</h3>
       <div className="text-[13px] text-muted">
-        EPUB or PDF, up to {MAX_EBOOK_MB} MB, without DRM. The file stays on this phone; your page, quotes and notes sync as usual.
+        EPUB or PDF, up to {MAX_EBOOK_MB} MB, without DRM. The file stays on this device; your page, quotes and notes sync as usual.
       </div>
       <input
         ref={input}
@@ -168,8 +184,8 @@ export function ReadHereCard({ book }: { book: Book }) {
     if ("error" in c) return toast(c.error);
     try {
       await saveEbook(profile!.id, book.id, f!, c.kind);
-    } catch {
-      return toast("There isn't room on this phone for that file.");
+    } catch (e) {
+      return toast(saveError(e));
     }
     router.push(`/read/${book.id}`);
   }
@@ -226,10 +242,10 @@ export function EbooksSheet() {
   const total = (files ?? []).reduce((n, f) => n + f.size, 0);
   return (
     <>
-      <h3 className="text-xl">Ebooks on this phone</h3>
+      <h3 className="text-xl">Ebooks on this device</h3>
       <div className="text-[13px] text-muted">
         {files?.length ? `${files.length} ${files.length === 1 ? "book" : "books"}, ${mb(total)}. ` : ""}
-        Files stay on this phone only. Removing one keeps the book, your place and your notes.
+        Files stay on this device only. Removing one keeps the book, your place and your notes.
       </div>
       <div className="mt-4 flex flex-col gap-2">
         {files?.map((f) => (
@@ -252,7 +268,14 @@ export function EbooksSheet() {
             </button>
           </div>
         ))}
-        {files && !files.length && <p className="text-[13px] text-muted">No ebooks on this phone yet.</p>}
+        {files && !files.length && (
+          <p className="text-[13px] text-muted">
+            No ebooks on this device yet.{" "}
+            {inHomeScreenApp()
+              ? "Files added in Safari don't show up in the home screen app (and the other way round), so add them here."
+              : "Files added in the home screen app don't show up in Safari (and the other way round), so add them where you read."}
+          </p>
+        )}
       </div>
       <button type="button" className="btn mt-5" onClick={() => openSheet(<UploadEbookSheet />)}>
         Add an ebook
