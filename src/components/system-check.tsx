@@ -52,6 +52,12 @@ export function SystemCheck() {
       ok: !p2,
       detail: p2 ? "Not set up yet. Run reader-phase-2.sql in Supabase." : "Highlights, margin notes, Pencil ink and handwriting can save",
     });
+    const p3 = await col("dog_ears", "cfi");
+    out.push({
+      label: "Database: reader Phase 3",
+      ok: !p3,
+      detail: p3 ? "Not set up yet. Run reader-phase-3.sql in Supabase." : "Dog-eared pages can save",
+    });
     if (!p2) {
       const { data, error } = await supabase.rpc("book_notes", { p_book: "00000000-0000-0000-0000-000000000000" });
       out.push({
