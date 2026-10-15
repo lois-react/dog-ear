@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Card } from "./bits";
 import { useUi } from "./ui";
 import { supabaseBrowser } from "@/lib/supabase/client";
+import { APP_NAME } from "@/config/app";
 
 const KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? "";
 
@@ -78,8 +79,8 @@ export function PushCard() {
   const hint = {
     loading: "",
     unsupported: "This browser can't show notifications.",
-    "install-first": "On iPhone, add Dog-ear to your Home Screen first (Share, then Add to Home Screen), and open it from there.",
-    denied: "Notifications are blocked for Dog-ear. Allow them in your phone's settings, then come back.",
+    "install-first": `On iPhone, add ${APP_NAME} to your Home Screen first (Share, then Add to Home Screen), and open it from there.`,
+    denied: `Notifications are blocked for ${APP_NAME}. Allow them in your phone's settings, then come back.`,
     off: "Replies, likes, invites and buddy read reminders on this phone.",
     on: "Replies, likes, invites and buddy read reminders on this phone.",
   }[state];

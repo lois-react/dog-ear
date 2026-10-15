@@ -10,6 +10,7 @@ import { FormError, PASSWORD_MIN, PasswordField, passwordOk } from "@/components
 import { IconLock } from "@/components/icons";
 import { Logo } from "@/components/logo";
 import { useUi } from "@/components/ui";
+import { APP_NAME } from "@/config/app";
 
 type Purpose = "signin" | "confirm" | "reset";
 type Step = { kind: "email" } | { kind: "sent"; email: string; homeScreenApp: boolean; purpose: Purpose };
@@ -68,7 +69,7 @@ export default function SignInPage() {
   async function codeProblem() {
     if (!beta) return null;
     const c = cleanCode(code);
-    if (c.length !== 8) return "Enter your 8-character invite code. Ask a friend on Dog-ear for one.";
+    if (c.length !== 8) return `Enter your 8-character invite code. Ask a friend on ${APP_NAME} for one.`;
     const { data } = await supabase.rpc("check_invite_code", { p_code: c });
     return data ? null : "That invite code isn't valid or has been used. Check it, or ask a friend for another.";
   }
@@ -173,7 +174,7 @@ export default function SignInPage() {
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-[460px] flex-col px-5 pt-5 pb-8">
-      <Logo />
+      <Logo height={24} />
       <Hero />
 
       {step.kind === "email" ? (
@@ -257,7 +258,7 @@ export default function SignInPage() {
                   value={code}
                   onChange={(e) => setCode(e.target.value.toUpperCase())}
                 />
-                <p className="mt-1.5 text-xs text-muted">Dog-ear is invite-only for now. Ask a friend who&apos;s on it for a code.</p>
+                <p className="mt-1.5 text-xs text-muted">{APP_NAME} is invite-only for now. Ask a friend who&apos;s on it for a code.</p>
               </>
             )}
             {mode === "signin" && (
@@ -320,7 +321,7 @@ export default function SignInPage() {
           </p>
           {step.homeScreenApp && (
             <p className="mt-3 rounded-2xl bg-card px-4 py-3 text-[13px] text-muted">
-              On iPhone, the link opens Dog-ear in Safari rather than this home screen app. Signing in there works the same.
+              On iPhone, the link opens {APP_NAME} in Safari rather than this home screen app. Signing in there works the same.
             </p>
           )}
 
@@ -368,7 +369,7 @@ function LinkError() {
   if (!failed) return null;
   if (failed === "invite")
     return (
-      <FormError message="Dog-ear is invite-only for now. Choose Create account, enter your email and an invite code from a friend. Once you're in, Continue with Google works too." />
+      <FormError message={`${APP_NAME} is invite-only for now. Choose Create account, enter your email and an invite code from a friend. Once you're in, Continue with Google works too.`} />
     );
   return (
     <FormError message="That sign-in link didn't work. Each link works once and expires after an hour. Send yourself a new one below." />

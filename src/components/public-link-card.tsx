@@ -4,8 +4,9 @@ import { useEffect, useState } from "react";
 import { Card } from "./bits";
 import { useProfile } from "./profile-provider";
 import { useUi } from "./ui";
+import { APP_NAME } from "@/config/app";
 
-/** You tab: your shareable shelf link (dog-ear's /@username), for your bio. */
+/** You tab: your shareable shelf link (/@username), for your bio. */
 export function PublicLinkCard() {
   const { profile } = useProfile();
   const { toast } = useUi();
@@ -18,7 +19,7 @@ export function PublicLinkCard() {
   async function share() {
     if (navigator.share) {
       try {
-        await navigator.share({ title: "My shelf on Dog-ear", url });
+        await navigator.share({ title: `My shelf on ${APP_NAME}`, url });
         return;
       } catch {
         return; // they closed the share sheet

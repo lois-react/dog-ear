@@ -2,6 +2,7 @@
  * 9:16 share images for Instagram stories (prototype quoteCard / recapCard),
  * drawn on a canvas on the phone.
  */
+import { APP_WORDMARK } from "@/config/app";
 
 const W = 1080;
 const H = 1920;
@@ -118,7 +119,7 @@ export async function quoteCard(q: { quote: string; title: string; author: strin
   x.fillText(q.author ? `${q.title}, ${q.author}` : q.title, W / 2, y + 40);
   x.font = "600 30px Poppins, sans-serif";
   x.fillStyle = "rgba(255,255,255,.65)";
-  x.fillText("Dog-ear", W / 2, H - 110);
+  x.fillText(APP_WORDMARK, W / 2, H - 110);
   return c;
 }
 
@@ -175,7 +176,7 @@ export async function recapCard(r: {
   x.fillStyle = "#111";
   x.font = "600 30px Poppins, sans-serif";
   x.textAlign = "right";
-  x.fillText("Dog-ear", W - 90, 1830);
+  x.fillText(APP_WORDMARK, W - 90, 1830);
   return c;
 }
 
@@ -232,6 +233,6 @@ export async function badgeCard(b: { name: string; title: string; month: string;
 
   x.fillStyle = "#111";
   x.font = "600 30px Poppins, sans-serif";
-  x.fillText("Dog-ear", cx, H - 110);
+  x.fillText(APP_WORDMARK, cx, H - 110);
   return c;
 }

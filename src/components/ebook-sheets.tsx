@@ -21,6 +21,7 @@ import {
   type Ebook,
   type EbookKind,
 } from "@/lib/ebooks";
+import { APP_NAME } from "@/config/app";
 
 const ACCEPT = ".epub,.pdf,application/epub+zip,application/pdf";
 
@@ -186,7 +187,7 @@ export function ReadHereCard({ book }: { book: Book }) {
       />
       {has ? (
         <button type="button" className="btn mt-3" onClick={() => router.push(`/read/${book.id}`)}>
-          {has.percent > 0 ? `Keep reading · ${Math.round(has.percent)}%` : "Read in Dog-ear"}
+          {has.percent > 0 ? `Keep reading · ${Math.round(has.percent)}%` : `Read in ${APP_NAME}`}
         </button>
       ) : (
         <div className="mt-3 text-center">

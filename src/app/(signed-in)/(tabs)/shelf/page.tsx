@@ -11,6 +11,7 @@ import { IconShuffle } from "@/components/icons";
 import { useShelf } from "@/components/shelf-provider";
 import { useUi } from "@/components/ui";
 import { GROUP_LABEL, STATUSES } from "@/lib/books";
+import { APP_NAME } from "@/config/app";
 
 export default function ShelfPage() {
   const { shelf } = useShelf();
@@ -77,7 +78,7 @@ export default function ShelfPage() {
           </span>
           <span>
             <b className="block text-[15px] font-semibold">Can&apos;t decide?</b>
-            <span className="text-xs text-muted">Let Dog-ear pick from your Up next pile</span>
+            <span className="text-xs text-muted">Let {APP_NAME} pick from your Up next pile</span>
           </span>
         </button>
       )}

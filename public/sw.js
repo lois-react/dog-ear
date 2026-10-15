@@ -1,9 +1,9 @@
-// Dog-ear service worker. Its jobs: make the app installable, show a simple
+// Pagecove service worker. Its jobs: make the app installable, show a simple
 // offline page instead of the browser's error screen, and show push notifications.
 // It never caches your data: pages and books always come fresh from the server.
 // The app's own code is kept, so it opens fast from the home
 // screen. Those files have their version in their name, so updates still arrive.
-const CACHE = "dogear-v3";
+const CACHE = "dogear-v4";
 const STATIC = "dogear-static-v1";
 const OFFLINE = "/offline.html";
 const KEEP = [/^\/_next\/static\//];
@@ -51,10 +51,10 @@ self.addEventListener("push", (event) => {
     data = event.data ? event.data.json() : {};
   } catch {}
   event.waitUntil(
-    self.registration.showNotification(data.title || "Dog-ear", {
+    self.registration.showNotification(data.title || "Pagecove", {
       body: data.body || "",
-      icon: "/icons/logo-192.png",
-      badge: "/icons/logo-192.png",
+      icon: "/brand/pagecove-icon-black-192.png",
+      badge: "/brand/pagecove-icon-black-192.png",
       data: { url: data.url || "/" },
     }),
   );

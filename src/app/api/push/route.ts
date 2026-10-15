@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import webpush from "web-push";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_KEY, SUPABASE_URL } from "@/lib/supabase/env";
+import { APP_NAME } from "@/config/app";
 
 type Sub = { endpoint: string; keys: { p256dh: string; auth: string } };
 
@@ -32,7 +33,8 @@ export async function POST(request: Request) {
   const subs = (Array.isArray(body.subscriptions) ? body.subscriptions : []).slice(0, 20) as Sub[];
   const url = typeof body.url === "string" && body.url.startsWith("/") ? body.url : "/";
   const payload = JSON.stringify({
-    title: String(body.title ?? "Dog-ear").slice(0, 60),
+    // Always the app name: the database still sends the old one.
+    title: APP_NAME,
     body: String(body.body ?? "").slice(0, 200),
     url,
   });

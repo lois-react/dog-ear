@@ -7,6 +7,7 @@ import { useUi } from "@/components/ui";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { SUPABASE_URL } from "@/lib/supabase/env";
 import { ago } from "@/lib/notes";
+import { APP_NAME } from "@/config/app";
 
 type Overview = {
   people: number;
@@ -38,7 +39,7 @@ type Report = {
 
 const REASON: Record<string, string> = { spoiler: "Spoiler", mean: "Mean or hateful", spam: "Spam", other: "Something else" };
 
-/** For Lois only: how Dog-ear is doing, who joined, and reports to review. */
+/** For Lois only: how the app is doing, who joined, and reports to review. */
 export default function AdminPage() {
   const { toast } = useUi();
   const [denied, setDenied] = useState(false);
@@ -71,7 +72,7 @@ export default function AdminPage() {
     return (
       <>
         <TogetherHeader kicker="You" title="Admin" />
-        <Empty className="mt-6">This page is only for Dog-ear&apos;s admin.</Empty>
+        <Empty className="mt-6">This page is only for {APP_NAME}&apos;s admin.</Empty>
       </>
     );
   if (!overview) return <TogetherHeader kicker="You" title="Admin" />;

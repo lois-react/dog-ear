@@ -13,19 +13,19 @@ import { RegisterServiceWorker } from "@/components/register-sw";
 import { NavTracker } from "@/components/close-button";
 import { Suspense } from "react";
 import { Analytics } from "@vercel/analytics/next";
+import { APP_DESCRIPTION, APP_NAME, APP_TAGLINE } from "@/config/app";
 
 const SITE = process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000";
-const DESCRIPTION = "Track your books, save the lines you love, and read with friends without spoilers.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),
-  title: "Dog-ear",
-  description: DESCRIPTION,
+  title: APP_NAME,
+  description: APP_DESCRIPTION,
   // Link previews on WhatsApp, X, Instagram and iMessage (the image is opengraph-image.tsx).
-  openGraph: { type: "website", siteName: "Dog-ear", title: "Dog-ear: read with friends, without spoilers.", description: DESCRIPTION },
-  twitter: { card: "summary_large_image", title: "Dog-ear: read with friends, without spoilers.", description: DESCRIPTION },
-  applicationName: "Dog-ear",
-  appleWebApp: { capable: true, title: "Dog-ear", statusBarStyle: "default" },
+  openGraph: { type: "website", siteName: APP_NAME, title: `${APP_NAME}: ${APP_TAGLINE.toLowerCase()}`, description: APP_DESCRIPTION },
+  twitter: { card: "summary_large_image", title: `${APP_NAME}: ${APP_TAGLINE.toLowerCase()}`, description: APP_DESCRIPTION },
+  applicationName: APP_NAME,
+  appleWebApp: { capable: true, title: APP_NAME, statusBarStyle: "default" },
   formatDetection: { telephone: false },
 };
 

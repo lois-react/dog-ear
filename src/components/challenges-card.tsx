@@ -10,6 +10,7 @@ import { ShareSheet } from "./share-sheet";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { badgeCard } from "@/lib/cards";
 import { monthChallenges, monthName, type MonthData } from "@/lib/challenges";
+import { APP_SLUG } from "@/config/app";
 
 /** You tab: this month's three challenges, with a badge to share when one is done. */
 export function ChallengesCard() {
@@ -80,7 +81,7 @@ export function ChallengesCard() {
                     openSheet(
                       <ShareSheet
                         title="Your badge"
-                        filename={`dog-ear-${c.key}.png`}
+                        filename={`${APP_SLUG}-${c.key}.png`}
                         make={() =>
                           badgeCard({
                             name: profile.name.split(" ")[0] || profile.username || "I",

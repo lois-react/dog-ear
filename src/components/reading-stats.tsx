@@ -16,6 +16,7 @@ import { useProfile } from "./profile-provider";
 import { calendar, dayKey, last7, streak } from "@/lib/stats";
 import { savedLines, type Note } from "@/lib/notes";
 import { supabaseBrowser } from "@/lib/supabase/client";
+import { APP_SLUG } from "@/config/app";
 
 /** Streak with this week's days, last-7-day minutes and pages, and the 12-week calendar (prototype renderYou). */
 export function ReadingStats() {
@@ -142,7 +143,7 @@ export function RecapButton() {
     openSheet(
       <ShareSheet
         title="Your reading recap"
-        filename="dog-ear-recap.png"
+        filename={`${APP_SLUG}-recap.png`}
         make={() =>
           recapCard({
             name: (profile?.name || profile?.username || "You").split(" ")[0],

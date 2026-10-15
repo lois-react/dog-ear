@@ -12,7 +12,7 @@ type Ctx = {
   /** Your shelf, newest change first. null while loading. */
   shelf: ShelfEntry[] | null;
   entry: (bookId: string) => ShelfEntry | undefined;
-  /** Saves a search result into Dog-ear (once) and returns its id. */
+  /** Saves a search result into Pagecove (once) and returns its id. */
   saveFound: (found: Found) => Promise<{ id: string } | { error: string }>;
   /** Loads any book by id, from the shelf or the catalogue. */
   loadBook: (bookId: string) => Promise<Book | null>;

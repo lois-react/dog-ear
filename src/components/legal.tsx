@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Logo } from "./logo";
 import { CloseButton } from "./close-button";
+import { APP_NAME } from "@/config/app";
 
 export const LEGAL_UPDATED = "13 October 2026";
 
@@ -20,7 +21,7 @@ export function LegalPage({ title, intro, children }: { title: string; intro: st
       <p className="mt-4 text-[15px]">{intro}</p>
       <div className="legal mt-2">{children}</div>
       <p className="mt-10 text-[13px] text-muted">
-        Questions? Reply to any email Dog-ear has sent you and it reaches the founder directly.{" "}
+        Questions? Reply to any email {APP_NAME} has sent you and it reaches the founder directly.{" "}
         <Link href="/terms" className="underline">
           Terms
         </Link>{" "}

@@ -6,7 +6,7 @@ import { IconX } from "./icons";
 
 const KEY = "dogear-moves";
 
-/** Counts page changes inside the app, so Close knows whether "back" stays in Dog-ear. */
+/** Counts page changes inside the app, so Close knows whether "back" stays in Pagecove. */
 export function NavTracker() {
   const path = usePathname();
   useEffect(() => {
@@ -17,7 +17,7 @@ export function NavTracker() {
   return null;
 }
 
-/** Back to the previous page if it was inside Dog-ear, otherwise to `fallback` (say, when opened from a WhatsApp link). */
+/** Back to the previous page if it was inside Pagecove, otherwise to `fallback` (say, when opened from a WhatsApp link). */
 export function useGoBack(fallback = "/") {
   const router = useRouter();
   return () => {

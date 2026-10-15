@@ -64,8 +64,8 @@ export const starsText = (r: number) => "★".repeat(Math.floor(r)) + (r % 1 ? "
  */
 /**
  * Spotlights people can choose at setup. Discover shows a row only for the ones
- * each person picked. `words` match catalogue subjects and tropes in Dog-ear;
- * `query` searches the catalogues when Dog-ear doesn't have enough books yet.
+ * each person picked. `words` match catalogue subjects and tropes in Pagecove;
+ * `query` searches the catalogues when Pagecove doesn't have enough books yet.
  */
 export const SPOTLIGHTS: { key: string; label: string; words: string[]; query: string }[] = [
   {

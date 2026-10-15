@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { Card } from "./bits";
 import { useUi } from "./ui";
 import { supabaseBrowser } from "@/lib/supabase/client";
+import { APP_NAME } from "@/config/app";
 
 type Code = { code: string; used: boolean; used_by_name: string | null };
 
@@ -28,10 +29,10 @@ export function InviteCodesCard() {
 
   async function share(code: string) {
     const url = `${window.location.origin}/signin?code=${code}`;
-    const text = `Join me on Dog-ear, where friends read together without spoilers. My invite code: ${code}`;
+    const text = `Join me on ${APP_NAME}, where friends read together without spoilers. My invite code: ${code}`;
     if (navigator.share) {
       try {
-        await navigator.share({ title: "Dog-ear invite", text, url });
+        await navigator.share({ title: `${APP_NAME} invite`, text, url });
       } catch {}
       return;
     }
@@ -49,7 +50,7 @@ export function InviteCodesCard() {
         <span className="text-xs text-muted">Invite codes</span>
         <span className="text-xs text-muted">{left} left</span>
       </div>
-      <p className="mt-1 text-[13px] text-muted">Dog-ear is invite-only for now. Each code lets one friend sign up.</p>
+      <p className="mt-1 text-[13px] text-muted">{APP_NAME} is invite-only for now. Each code lets one friend sign up.</p>
       <div className="mt-2.5 flex flex-col gap-2">
         {codes.map((c) => (
           <div key={c.code} className="flex items-center gap-3 rounded-2xl border border-hair bg-card px-3.5 py-2.5">

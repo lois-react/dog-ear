@@ -16,6 +16,7 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { pointLabel, progressLabel, type Book } from "@/lib/books";
 import { ago } from "@/lib/notes";
 import { CLUB_MAX, memberWhere, type Club, type ClubPost, type Member } from "@/lib/together";
+import { APP_NAME } from "@/config/app";
 
 /** A book club: who's in, what you're reading, and the chapter-by-chapter discussion. */
 export function ClubView() {
@@ -98,7 +99,7 @@ export function ClubView() {
     const url = `${window.location.origin}/club/join/${data}`;
     if (navigator.share) {
       try {
-        await navigator.share({ title: `Join ${club!.name} on Dog-ear`, url });
+        await navigator.share({ title: `Join ${club!.name} on ${APP_NAME}`, url });
       } catch {}
       return;
     }

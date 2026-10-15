@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import { H, LegalPage } from "@/components/legal";
+import { APP_NAME } from "@/config/app";
 
-export const metadata: Metadata = { title: "Privacy Policy · Dog-ear" };
+export const metadata: Metadata = { title: `Privacy Policy · ${APP_NAME}` };
 
 export default function PrivacyPage() {
   return (
     <LegalPage
       title="Privacy Policy"
-      intro="Dog-ear is a small, free reading app. This page explains, in plain words, what we keep about you, who can see it, and how to have it removed."
+      intro={`${APP_NAME} is a small, free reading app. This page explains, in plain words, what we keep about you, who can see it, and how to have it removed.`}
     >
       <H>What we keep</H>
       <ul>
@@ -35,7 +36,7 @@ export default function PrivacyPage() {
 
       <H>What stays on your phone</H>
       <p>
-        Ebook files you add to read in Dog-ear never leave your phone. Neither do your reading position inside a file or your text size. To
+        Ebook files you add to read in {APP_NAME} never leave your phone. Neither do your reading position inside a file or your text size. To
         open faster, the app also keeps a copy of your own profile, shelf, friends and sessions on your phone; it&apos;s removed when you
         sign out.
       </p>
@@ -58,22 +59,22 @@ export default function PrivacyPage() {
 
       <H>Services we use</H>
       <p>
-        A few trusted services help run Dog-ear: they host the app, store its data, send sign-in emails, and look up books when you search.
-        They only use your information to provide Dog-ear. If you choose Continue with Google or turn on notifications, Google or your
+        A few trusted services help run {APP_NAME}: they host the app, store its data, send sign-in emails, and look up books when you search.
+        They only use your information to provide {APP_NAME}. If you choose Continue with Google or turn on notifications, Google or your
         phone&apos;s notification service is involved too.
       </p>
 
       <H>Counting visits</H>
-      <p>We count visits to Dog-ear&apos;s pages to see how it&apos;s used. This uses no cookies and doesn&apos;t identify you.</p>
+      <p>We count visits to {APP_NAME}&apos;s pages to see how it&apos;s used. This uses no cookies and doesn&apos;t identify you.</p>
 
       <H>Removing your data</H>
       <p>
         You can delete your notes, remove books, unfriend and block people at any time in the app. To delete your whole account and
-        everything with it, reply to any Dog-ear email asking us to; we&apos;ll do it within 30 days and confirm by email.
+        everything with it, reply to any {APP_NAME} email asking us to; we&apos;ll do it within 30 days and confirm by email.
       </p>
 
       <H>Age</H>
-      <p>Dog-ear is for people aged 13 and over.</p>
+      <p>{APP_NAME} is for people aged 13 and over.</p>
 
       <H>Changes</H>
       <p>

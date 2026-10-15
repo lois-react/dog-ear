@@ -14,6 +14,7 @@ import { TogetherHeader } from "@/components/together-bits";
 import { useProfile } from "@/components/profile-provider";
 import { useUi } from "@/components/ui";
 import { applyTheme, THEMES, type Theme } from "@/lib/theme";
+import { APP_NAME } from "@/config/app";
 
 /** Settings: everything you set once and rarely touch. */
 export default function SettingsPage() {
@@ -65,7 +66,7 @@ export default function SettingsPage() {
         />
         <SheetRow
           title="Ebooks on this phone"
-          sub="Read your own EPUB and PDF files right in Dog-ear"
+          sub={`Read your own EPUB and PDF files right in ${APP_NAME}`}
           onClick={() => openSheet(<EbooksSheet />)}
         />
         <SheetRow

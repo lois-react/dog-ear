@@ -11,7 +11,7 @@ import { GENRES, type Found } from "@/lib/books";
 import { COMMON_TROPES, SPOTLIGHTS } from "@/lib/taste";
 import { saveErrorText } from "@/lib/profile";
 
-/** A favourite book: either already in Dog-ear (id) or fresh from a search (found). */
+/** A favourite book: either already in Pagecove (id) or fresh from a search (found). */
 export type FavPick = { key: string; id?: string; found?: Found; title: string; author: string; cover_url: string | null };
 
 export type Prefs = { picks: FavPick[]; tropes: string[]; genres: string[]; spotlights: string[] };

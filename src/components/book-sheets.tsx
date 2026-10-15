@@ -11,6 +11,7 @@ import { GENRES, STATUS_LABEL, searchBooks, type Book, type Found, type ShelfEnt
 import { shrinkCover } from "@/lib/image";
 import { useFinishSheet } from "./taste-sheets";
 import { UploadEbookSheet } from "./ebook-sheets";
+import { APP_NAME } from "@/config/app";
 
 /* ---------- Find a book (prototype searchSheet) ---------- */
 
@@ -125,7 +126,7 @@ export function SearchSheet() {
       </button>
       <div>
         <button type="button" className="linkbtn mt-1 text-muted" onClick={() => openSheet(<UploadEbookSheet />)}>
-          Have an ebook file? Read it in Dog-ear
+          Have an ebook file? Read it in {APP_NAME}
         </button>
       </div>
     </>

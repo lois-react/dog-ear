@@ -10,6 +10,7 @@ import { TogetherHeader } from "@/components/together-bits";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import type { Book } from "@/lib/books";
 import { CLUB_MAX } from "@/lib/together";
+import { APP_NAME } from "@/config/app";
 
 type Preview = { id: string; name: string; book_id: string | null; members: number; is_full: boolean; already: boolean };
 
@@ -58,7 +59,7 @@ export function JoinClub() {
         {book && <Cover book={book} className="w-[110px]" />}
         <h2 className="mt-4 text-xl">{club.name}</h2>
         <p className="mt-1 text-[13px] text-muted">
-          {book ? `Reading ${book.title}` : "A Dog-ear book club"} · {club.members} {club.members === 1 ? "member" : "members"}
+          {book ? `Reading ${book.title}` : `A ${APP_NAME} book club`} · {club.members} {club.members === 1 ? "member" : "members"}
         </p>
         <p className="mt-3 text-[13px] text-muted">The discussion is spoiler-safe: posts unlock as you reach the page they were written at.</p>
         <button type="button" className="btn mt-5" disabled={busy || club.is_full} onClick={join}>

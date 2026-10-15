@@ -10,6 +10,7 @@ import { CloseButton } from "@/components/close-button";
 import { Section } from "@/components/bits";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { starsText } from "@/lib/taste";
+import { APP_NAME } from "@/config/app";
 
 type PubBook = { id: string; title: string; author: string; cover_url: string | null; rating?: number | null };
 type Pub =
@@ -29,7 +30,7 @@ type Pub =
       lines: { quote: string; title: string; author: string }[];
     };
 
-/** Someone's public shelf (dog-ear's /@username link). Anyone can open it. */
+/** Someone's public shelf (/@username link). Anyone can open it. */
 export function PublicShelf() {
   const { username } = useParams<{ username: string }>();
   const [data, setData] = useState<Pub | null | undefined>(undefined);
@@ -159,7 +160,7 @@ function Row({ books }: { books: PubBook[] }) {
 function JoinButton({ name }: { name?: string }) {
   return (
     <Link href="/signin" className="btn mt-8 block text-center">
-      {name ? `Read with ${name} on Dog-ear` : "Join Dog-ear"}
+      {name ? `Read with ${name} on ${APP_NAME}` : `Join ${APP_NAME}`}
     </Link>
   );
 }

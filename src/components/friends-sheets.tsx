@@ -6,6 +6,7 @@ import { FormError } from "./form";
 import { useFriends, type Person } from "./friends-provider";
 import { useUi } from "./ui";
 import { cleanUsername } from "@/lib/profile";
+import { APP_NAME } from "@/config/app";
 
 const ADD_RESULT: Record<string, string> = {
   requested: "Request sent. You'll be friends once they accept.",
@@ -28,10 +29,10 @@ export function AddFriendsSheet() {
   async function share() {
     const link = await inviteLink();
     if (!link) return toast("Couldn't make your link. Try again.");
-    const text = "Read with me on Dog-ear. Our notes stay locked until we each reach the page.";
+    const text = `Read with me on ${APP_NAME}. Our notes stay locked until we each reach the page.`;
     if (navigator.share) {
       try {
-        await navigator.share({ title: "Dog-ear", text, url: link });
+        await navigator.share({ title: APP_NAME, text, url: link });
         return;
       } catch {
         // Fell through: closed the share sheet, or sharing isn't allowed here.

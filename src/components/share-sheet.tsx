@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useUi } from "./ui";
 import { quoteCard } from "@/lib/cards";
 import type { Note } from "@/lib/notes";
+import { APP_SLUG } from "@/config/app";
 
 /** Preview a 9:16 card, then share it or save it (prototype shareSheet). */
 export function ShareSheet({ title, filename, make }: { title: string; filename: string; make: () => Promise<HTMLCanvasElement> }) {
@@ -92,7 +93,7 @@ export function useShareQuote() {
       openSheet(
         <ShareSheet
           title="Share this line"
-          filename="dog-ear-quote.png"
+          filename={`${APP_SLUG}-quote.png`}
           make={() => quoteCard({ quote: note.quote ?? "", title, author, cover })}
         />,
       );

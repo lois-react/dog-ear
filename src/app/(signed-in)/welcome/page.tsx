@@ -5,13 +5,14 @@ import { useProfile } from "@/components/profile-provider";
 import { FormError, NameField, UsernameField } from "@/components/form";
 import { PageTitle } from "@/components/bits";
 import { USERNAME_RE, cleanUsername, saveErrorText, type Profile } from "@/lib/profile";
+import { APP_NAME } from "@/config/app";
 
 /** First-time step after signing up: pick a name and username. */
 export default function WelcomePage() {
   const { profile } = useProfile();
   return (
     <main className="mx-auto max-w-[460px] px-5 pt-6 pb-10">
-      <PageTitle title="Welcome to Dog-ear" sub="Set up your profile so friends can find you." />
+      <PageTitle title={`Welcome to ${APP_NAME}`} sub="Set up your profile so friends can find you." />
       {profile && <WelcomeForm profile={profile} />}
     </main>
   );

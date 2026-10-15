@@ -9,6 +9,7 @@ import { Section } from "@/components/bits";
 import { CloseButton } from "@/components/close-button";
 import { IconLock } from "@/components/icons";
 import { useUi } from "@/components/ui";
+import { APP_NAME } from "@/config/app";
 
 /*
  * "Look around first": a read-only demo with sample books and friends, as in
@@ -136,7 +137,7 @@ export function Demo() {
       <div className="mt-8 rounded-[26px] border border-hair bg-card p-6 text-center shadow-card">
         <h2 className="text-xl">Read with your friends</h2>
         <p className="mt-1.5 text-[13px] text-muted">
-          Track your books, save the lines you love, and see friends&apos; notes as you reach their page. Dog-ear is invite-only for now, so
+          Track your books, save the lines you love, and see friends&apos; notes as you reach their page. {APP_NAME} is invite-only for now, so
           you&apos;ll need a code from a friend.
         </p>
         <Link href="/signin" className="btn mt-5 block">

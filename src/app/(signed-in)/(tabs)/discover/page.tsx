@@ -154,8 +154,8 @@ function useRemembered<T>(key: string | null, load: () => PromiseLike<T | null>)
 type Tile = TastedBook | (Found & { id?: undefined });
 
 /**
- * Dog-ear's own matches first, topped up from the catalogues when there are few.
- * The last result shows at once; Dog-ear's own picks appear as soon as they
+ * Pagecove's own matches first, topped up from the catalogues when there are few.
+ * The last result shows at once; Pagecove's own picks appear as soon as they
  * arrive; catalogue searches are remembered for a day because they're slow.
  */
 function useTopped(rpc: (() => PromiseLike<{ data: unknown }>) | null, query: string | null, deps: string) {

@@ -36,7 +36,7 @@ export type ShelfEntry = {
   updated_at: string;
 };
 
-/** A search result that may not be saved in Dog-ear yet. */
+/** A search result that may not be saved in Pagecove yet. */
 export type Found = Omit<Book, "id" | "created_by"> & {
   /** Places and themes from the catalogue, used for spotlights. */
   subjects?: string[];

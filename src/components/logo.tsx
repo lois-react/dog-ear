@@ -1,27 +1,43 @@
+import { APP_NAME } from "@/config/app";
+import wordmark from "@/config/wordmark-paths.json";
+
 /**
- * The Dog-ear mark: a single-line dog whose floppy ear is a page corner folded
- * over (a dog-ear), with a heart for a nose. Lines use the text colour and the
- * fold uses the highlight colour, so it works in light and dark.
+ * The Pagecove app icon: a lowercase "p" on a rounded square. The square takes
+ * the text colour and the "p" the page colour, so it flips for dark mode.
  */
 export function LogoMark({ size = 32, className = "" }: { size?: number; className?: string }) {
   return (
-    <svg viewBox="80 70 344 366" width={size} height={(size * 366) / 344} className={className} aria-hidden="true">
-      <g fill="none" stroke="currentColor" strokeWidth="14" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M236 196 L92 236 L152 318 Z" fill="var(--hl)" />
-        <path d="M180 424 C160 392 150 356 152 318 L236 196 C266 186 306 188 332 204 C360 222 364 262 364 302 C364 348 354 392 330 424" />
-        <path d="M298 197 C310 156 338 120 372 100 C386 92 398 86 404 82 C412 130 404 200 356 258" />
-      </g>
-      <path d="M258 386 C248 377 234 368 235 354 C236 343 250 340 258 351 C266 340 280 343 281 354 C282 368 268 377 258 386 Z" fill="currentColor" />
+    <svg viewBox="0 0 1024 1024" width={size} height={size} className={className} aria-hidden="true">
+      <rect width="1024" height="1024" rx="224" fill="currentColor" />
+      <path
+        fill="var(--bg)"
+        transform="translate(257.5 619.1) scale(0.7138 -0.7138)"
+        d="M405 566Q474 566 530.0 531.0Q586 496 618.5 431.0Q651 366 651 280Q651 194 618.5 128.5Q586 63 530.0 27.5Q474 -8 405 -8Q347 -8 302.5 16.0Q258 40 233 78V-266H62V558H233V479Q258 518 302.0 542.0Q346 566 405 566ZM354 417Q303 417 267.5 380.0Q232 343 232 279Q232 215 267.5 178.0Q303 141 354 141Q405 141 441.0 178.5Q477 216 477 280Q477 344 441.5 380.5Q406 417 354 417Z"
+      />
     </svg>
   );
 }
 
-/** Mark and name together, for headers. */
-export function Logo({ className = "" }: { className?: string }) {
+/**
+ * The "pagecove" wordmark (public/brand). Drawn in the text colour: black on
+ * light themes, soft white in dark mode, like the brand's on-black version.
+ */
+export function Logo({ height = 22, className = "" }: { height?: number; className?: string }) {
+  const [, , w, h] = wordmark.viewBox.split(" ").map(Number);
   return (
-    <span className={`inline-flex items-center gap-2 ${className}`}>
-      <LogoMark size={26} />
-      <span className="text-[17px] font-bold tracking-[-0.02em]">Dog-ear</span>
-    </span>
+    <svg
+      viewBox={wordmark.viewBox}
+      height={height}
+      width={(height * w) / h}
+      className={className}
+      role="img"
+      aria-label={APP_NAME}
+    >
+      <g fill="currentColor">
+        {wordmark.paths.map(([transform, d]) => (
+          <path key={transform} transform={transform} d={d} />
+        ))}
+      </g>
+    </svg>
   );
 }
