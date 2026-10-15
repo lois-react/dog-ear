@@ -431,10 +431,10 @@ export function Tool({ label, icon, onClick, on }: { label: string; icon: ReactN
       type="button"
       onClick={onClick}
       aria-pressed={on}
-      className={`flex min-w-0 flex-1 flex-col items-center gap-1 rounded-2xl px-1 py-2 text-[11px] font-medium ${on ? "bg-ink text-inv" : "text-ink"}`}
+      className={`flex min-w-0 flex-1 flex-col items-center gap-1 rounded-2xl px-0.5 py-2 text-[10.5px] font-medium tracking-[-0.01em] sm:text-[11px] ${on ? "bg-ink text-inv" : "text-ink"}`}
     >
       {icon}
-      <span className="truncate">{label}</span>
+      <span className="max-w-full truncate">{label}</span>
     </button>
   );
 }

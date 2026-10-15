@@ -315,6 +315,7 @@ export function ReaderView() {
   async function fold() {
     const h = api?.here();
     if (!h) return;
+    if (ears.some((e) => api!.onPage(e.cfi))) return toast("This page is already dog-eared");
     const r = await foldPage({ book_id: id, cfi: h.cfi, percent: h.share === null ? null : h.share * 100, chapter: h.chapter, excerpt: h.excerpt });
     if ("error" in r) return toast(r.error!);
     setEars((e) => [...e, r.ear!].sort((a, b) => Number(a.percent ?? 0) - Number(b.percent ?? 0)));
@@ -605,54 +606,55 @@ export function ReaderView() {
             <TabPicker onPick={(t) => mark(marking, t)} />
           </div>
         ) : picked ? (
-          <div className="mx-auto flex max-w-[560px] items-center gap-1" role="toolbar" aria-label="Selected text">
-            {picked.cfi && <Tool label="Highlight" icon={ToolIcons.highlight} onClick={() => setMarking("highlight")} />}
-            {picked.cfi && <Tool label="Underline" icon={ToolIcons.underline} onClick={() => setMarking("underline")} />}
-            {picked.cfi && (
+          <div className="mx-auto max-w-[560px]">
+            {/* What you selected, and a way out, above the tools so each tool has room. */}
+            <div className="mb-1 flex items-center gap-3 px-1 text-xs text-muted">
+              <span className="min-w-0 flex-1 truncate">“{picked.text}”</span>
+              <button type="button" className="linkbtn flex-none text-xs" onClick={clearPick}>
+                Cancel
+              </button>
+            </div>
+            <div className="flex items-center gap-1" role="toolbar" aria-label="Selected text">
+              {picked.cfi && <Tool label="Highlight" icon={ToolIcons.highlight} onClick={() => setMarking("highlight")} />}
+              {picked.cfi && <Tool label="Underline" icon={ToolIcons.underline} onClick={() => setMarking("underline")} />}
+              {picked.cfi && (
+                <Tool
+                  label="Note"
+                  icon={<IconPen className="h-5 w-5" />}
+                  onClick={() => {
+                    openSheet(<MarginNoteSheet base={base()} onSaved={loadNotes} />);
+                    clearPick();
+                  }}
+                />
+              )}
+              {picked.cfi && userId && (
+                <Tool
+                  label="Voice"
+                  icon={<IconMic className="h-5 w-5" />}
+                  onClick={() => {
+                    openSheet(<VoiceAnnotationSheet base={base()} userId={userId} onSaved={loadNotes} />);
+                    clearPick();
+                  }}
+                />
+              )}
               <Tool
-                label="Note"
-                icon={<IconPen className="h-5 w-5" />}
+                label="Card"
+                icon={<IconShare className="h-5 w-5" />}
                 onClick={() => {
-                  openSheet(<MarginNoteSheet base={base()} onSaved={loadNotes} />);
+                  if (book) shareQuote({ quote: picked.text } as Note, book);
                   clearPick();
                 }}
               />
-            )}
-            {picked.cfi && userId && (
               <Tool
-                label="Voice"
-                icon={<IconMic className="h-5 w-5" />}
+                label="Define"
+                icon={ToolIcons.define}
                 onClick={() => {
-                  openSheet(<VoiceAnnotationSheet base={base()} userId={userId} onSaved={loadNotes} />);
+                  openSheet(<DefineSheet text={picked.text} />);
                   clearPick();
                 }}
               />
-            )}
-            <Tool
-              label="Card"
-              icon={<IconShare className="h-5 w-5" />}
-              onClick={() => {
-                if (book) shareQuote({ quote: picked.text } as Note, book);
-                clearPick();
-              }}
-            />
-            <Tool
-              label="Define"
-              icon={ToolIcons.define}
-              onClick={() => {
-                openSheet(<DefineSheet text={picked.text} />);
-                clearPick();
-              }}
-            />
-            {!picked.cfi && <Tool label="Save quote" icon={ToolIcons.highlight} onClick={saveQuote} />}
-            <button
-              type="button"
-              aria-label="Cancel"
-              className="grid h-11 w-11 flex-none place-items-center rounded-full border border-hair bg-card shadow-card"
-              onClick={clearPick}
-            >
-              <IconX className="h-4 w-4" />
-            </button>
+              {!picked.cfi && <Tool label="Save quote" icon={ToolIcons.highlight} onClick={saveQuote} />}
+            </div>
           </div>
         ) : (
           <div className="mx-auto max-w-[560px]">

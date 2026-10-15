@@ -506,3 +506,9 @@ g.pc-underline rect {
     animation: none;
   }
 }
+
+/* A sheet's title never runs under its close button. */
+[role="dialog"] > h3:first-of-type,
+[role="dialog"] > div:not(.sticky) > h3:first-child {
+  padding-right: 2.75rem;
+}

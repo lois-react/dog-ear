@@ -208,11 +208,14 @@ export function ContentsSheet({
   current,
   ears = [],
   onUnfold,
+  onFold,
 }: {
   api: ReaderApi;
   current: string | null;
   ears?: DogEar[];
   onUnfold?: (id: string) => void;
+  /** Fold the page on screen now. */
+  onFold?: () => void;
 }) {
   const { closeSheet } = useUi();
   const [tab, setTab] = useState<"chapters" | "ears">("chapters");
@@ -233,8 +236,15 @@ export function ContentsSheet({
       </div>
       {tab === "ears" && (
         <div className="mt-3 flex flex-col">
+          {onFold && (
+            <button type="button" className="btn mb-2" onClick={() => (onFold(), closeSheet())}>
+              Dog-ear this page
+            </button>
+          )}
           {!ears.length && (
-            <p className="text-sm text-muted">No folded pages yet. Tap the top corner of a page to dog-ear it, like folding the corner of a real book.</p>
+            <p className="text-sm text-muted">
+              No folded pages yet. Tap the button above, or the top-right corner of a page, to fold its corner down like in a real book.
+            </p>
           )}
           {ears.map((e) => (
             <div key={e.id} className="flex items-center gap-2 border-b border-hair">

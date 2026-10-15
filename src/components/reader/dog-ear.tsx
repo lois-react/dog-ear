@@ -55,7 +55,11 @@ export function DogEarCorner({
             <path d="M0 0L44 44H6a6 6 0 01-6-6Z" fill={under} style={{ filter: "drop-shadow(-1px 2px 2px rgba(0,0,0,.25))" }} />
           </>
         ) : (
-          <path d="M14 0H44V30" fill="none" stroke={colours.ink} strokeOpacity="0.18" strokeWidth="1.5" strokeDasharray="3 3" />
+          <>
+            {/* A small turned-up corner, so it's clear the corner can be folded. */}
+            <path d="M24 0H44V20Z" fill={colours.ink} fillOpacity="0.1" />
+            <path d="M24 0L44 20" stroke={colours.ink} strokeOpacity="0.45" strokeWidth="1.5" />
+          </>
         )}
       </svg>
     </button>
