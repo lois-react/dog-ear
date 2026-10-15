@@ -9,6 +9,7 @@ import { SUPABASE_URL } from "@/lib/supabase/env";
 import { ago } from "@/lib/notes";
 import { APP_NAME } from "@/config/app";
 import { SystemCheck } from "@/components/system-check";
+import { DemoCard } from "@/components/demo-card";
 
 type Overview = {
   people: number;
@@ -171,6 +172,8 @@ export default function AdminPage() {
           </div>
         ))}
       </div>
+
+      <DemoCard />
 
       <Section title="More detail" />
       <div className="flex flex-col gap-2 text-sm">

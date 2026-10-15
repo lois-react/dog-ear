@@ -1,6 +1,6 @@
 "use client";
 
-import type { CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 
 export type CoverBook = {
   title: string;
@@ -28,7 +28,9 @@ export function Cover({
   /** On screen straight away: load it first rather than when scrolled to. */
   eager?: boolean;
 }) {
-  if (book.cover_url) {
+  // A cover that won't load shows the plain title card instead of a broken image.
+  const [failed, setFailed] = useState<string | null>(null);
+  if (book.cover_url && failed !== book.cover_url) {
     // Only downloads when it's about to come on screen.
     return (
       <div className={`cv img ${className}`} style={style}>
@@ -46,7 +48,7 @@ export function Cover({
             if (el?.complete) el.classList.add("in");
           }}
           onLoad={(e) => e.currentTarget.classList.add("in")}
-          onError={(e) => e.currentTarget.classList.add("in")}
+          onError={() => setFailed(book.cover_url!)}
         />
       </div>
     );

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Cover } from "./cover";
 import { IconSearch } from "./icons";
 import { ResultRow, useBookSearch } from "./book-sheets";
@@ -73,6 +73,13 @@ export function FavBooksPicker({ picks, onChange }: { picks: FavPick[]; onChange
   const state = useBookSearch(q);
   const query = q.trim();
   const full = picks.length >= 3;
+  const input = useRef<HTMLInputElement>(null);
+  const { shelf } = useShelf();
+  // Quick picks from your own shelf: finished books, best rated first.
+  const fromShelf = (shelf ?? [])
+    .filter((e) => e.status === "read" && !picks.some((p) => p.id === e.book.id))
+    .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0))
+    .slice(0, 8);
 
   function add(f: Found) {
     const key = `${f.source}:${f.source_id}`;
@@ -102,23 +109,52 @@ export function FavBooksPicker({ picks, onChange }: { picks: FavPick[]; onChange
               <div className="mt-1.5 line-clamp-2 text-[11px] leading-[1.25] font-semibold">{p.title}</div>
             </div>
           ) : (
-            <div key={i} className="grid aspect-[2/3] place-items-center rounded-[6px] border-[1.5px] border-dashed border-line text-xs text-muted">
-              {i + 1}
-            </div>
+            <button
+              key={i}
+              type="button"
+              onClick={() => input.current?.focus()}
+              className="flex aspect-[2/3] flex-col items-center justify-center gap-1.5 rounded-[6px] border-[1.5px] border-dashed border-line text-xs text-muted"
+            >
+              <svg aria-hidden="true" viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+              Add a book
+            </button>
           );
         })}
       </div>
+
+      {!full && fromShelf.length > 0 && (
+        <>
+          <div className="mt-4 mb-2 text-xs text-muted">From your shelf: tap one to pick it</div>
+          <div className="-mx-1 flex gap-2.5 overflow-x-auto px-1 pb-1">
+            {fromShelf.map((e) => (
+              <button
+                key={e.book.id}
+                type="button"
+                aria-label={`Pick ${e.book.title}`}
+                className="w-[64px] flex-none text-left"
+                onClick={() => onChange([...picks, { key: e.book.id, id: e.book.id, title: e.book.title, author: e.book.author ?? "", cover_url: e.book.cover_url }])}
+              >
+                <Cover book={e.book} thumb />
+                <span className="mt-1 line-clamp-2 block text-[10.5px] leading-[1.2] font-medium">{e.book.title}</span>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
 
       {!full && (
         <>
           <div className="mt-5 flex items-center gap-2.5 rounded-[14px] border border-line bg-card px-3.5">
             <IconSearch className="h-[18px] w-[18px] flex-none text-muted" />
             <input
+              ref={input}
               type="text"
               enterKeyHint="search"
               aria-label="Search for a favourite book"
               autoComplete="off"
-              placeholder="Title or author"
+              placeholder="Search any book: title or author"
               value={q}
               onChange={(e) => setQ(e.target.value)}
               className="w-full border-0 bg-transparent py-[13px] text-base outline-none"
@@ -195,7 +231,8 @@ export function ReadingPrefsSheet() {
       <h3 className="text-xl">Reading preferences</h3>
       <div className="text-[13px] text-muted">Discover uses these to pick books for you.</div>
 
-      <div className="mt-5 mb-2.5 text-sm font-semibold">Your 3 favourite books</div>
+      <div className="mt-5 text-sm font-semibold">Your 3 favourite books</div>
+      <div className="mb-2.5 text-xs text-muted">The ones you&apos;d press into a friend&apos;s hands. Discover finds more like them.</div>
       <FavBooksPicker picks={draft.picks} onChange={(picks) => set({ picks })} />
 
       <div className="mt-6 mb-2.5 text-sm font-semibold">Tropes you love</div>
