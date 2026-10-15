@@ -454,3 +454,13 @@
     transition: none !important;
   }
 }
+
+/* Underlines in the reader take your tab colour (epub.js draws them black). */
+g.pc-underline line {
+  stroke: var(--mark);
+  stroke-width: 3px;
+  stroke-opacity: 1;
+}
+g.pc-underline rect {
+  stroke: none;
+}

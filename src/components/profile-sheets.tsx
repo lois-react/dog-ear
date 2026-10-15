@@ -7,10 +7,9 @@ import { IconCam } from "./icons";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { USERNAME_RE, type Profile } from "@/lib/profile";
 import { shrinkImage } from "@/lib/image";
-import { CHARACTER_PREFIX, Character, seedFrom } from "./character";
+import { AVATAR_COLOURS, CHARACTER_PREFIX, Monogram, initialOf, seedFrom } from "./character";
 
 const isPhoto = (url: string | null | undefined) => !!url && !url.startsWith(CHARACTER_PREFIX);
-const randomSeeds = () => Array.from({ length: 12 }, () => Math.floor(Math.random() * 2 ** 31));
 
 /** "Your reading goal" sheet with − / + stepper (prototype goalSheet). */
 export function GoalSheet({ initial, onSave }: { initial: number; onSave: (n: number) => Promise<unknown> }) {
@@ -81,13 +80,9 @@ export function ProfileSheet({ profile, onSave }: { profile: Profile; onSave: (p
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
-  // Your current dog first, then a handful of others to choose from.
-  const [choices, setChoices] = useState<number[]>(() => {
-    const current = profile.avatar_url?.startsWith(CHARACTER_PREFIX)
-      ? Number(profile.avatar_url.slice(CHARACTER_PREFIX.length))
-      : seedFrom(profile.id);
-    return [current, ...randomSeeds().slice(0, 11)];
-  });
+  // The colour you have now (picked, or the one from your account id).
+  const colourOf = (url: string | null | undefined) =>
+    (url?.startsWith(CHARACTER_PREFIX) ? Number(url.slice(CHARACTER_PREFIX.length)) || 0 : seedFrom(profile.id)) % AVATAR_COLOURS.length;
 
   async function pick(file: File | undefined) {
     if (!file) return;
@@ -132,6 +127,7 @@ export function ProfileSheet({ profile, onSave }: { profile: Profile; onSave: (p
   }
 
   const shown = { ...profile, name, avatar_url: preview ?? avatarUrl };
+  const picked = colourOf(avatarUrl);
 
   return (
     <>
@@ -161,17 +157,18 @@ export function ProfileSheet({ profile, onSave }: { profile: Profile; onSave: (p
         <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => pick(e.target.files?.[0])} />
       </div>
 
-      <span className="field-label">Or pick your dog</span>
-      <div className="grid grid-cols-6 gap-2">
-        {choices.map((seed) => {
-          const value = `${CHARACTER_PREFIX}${seed}`;
-          const on = !preview && avatarUrl === value;
+      <span className="field-label">Or pick a colour</span>
+      <div className="grid grid-cols-8 gap-2" role="radiogroup" aria-label="Colour">
+        {AVATAR_COLOURS.map((c, i) => {
+          const value = `${CHARACTER_PREFIX}${i}`;
+          const on = !preview && !isPhoto(avatarUrl) && picked === i;
           return (
             <button
-              key={seed}
+              key={c.bg}
               type="button"
-              aria-label="Choose this dog"
-              aria-pressed={on}
+              role="radio"
+              aria-label={`Colour ${i + 1}`}
+              aria-checked={!!on}
               onClick={() => {
                 setPhoto(null);
                 setPreview(null);
@@ -179,15 +176,10 @@ export function ProfileSheet({ profile, onSave }: { profile: Profile; onSave: (p
               }}
               className={`aspect-square overflow-hidden rounded-full ${on ? "ring-[3px] ring-ink ring-offset-2 ring-offset-bg" : ""}`}
             >
-              <Character seed={seed} size={48} className="h-full w-full" />
+              <Monogram seed={i} initial={initialOf(name || username)} size={40} className="h-full w-full" />
             </button>
           );
         })}
-      </div>
-      <div className="text-right">
-        <button type="button" className="linkbtn pb-0 text-[13px] text-muted" onClick={() => setChoices(randomSeeds())}>
-          More dogs
-        </button>
       </div>
 
       <NameField value={name} onChange={setName} />

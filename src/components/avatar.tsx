@@ -1,11 +1,11 @@
 /* eslint-disable @next/next/no-img-element */
-import { CHARACTER_PREFIX, Character, seedFrom } from "./character";
+import { CHARACTER_PREFIX, Monogram, initialOf, seedFrom } from "./character";
 
 type Person = { id?: string; name?: string | null; username?: string | null; avatar_url?: string | null };
 
 /**
- * A round profile picture: the person's photo, the dog character they picked
- * (avatar_url "dog:<seed>"), or a dog character made from their account id.
+ * A round profile picture: the person's photo, or their initial on a colour
+ * circle (the colour they picked, avatar_url "dog:<n>", or one from their account id).
  */
 export function Avatar({
   person,
@@ -39,7 +39,7 @@ export function Avatar({
       className={`block flex-none overflow-hidden rounded-full shadow-[0_0_0_1px_var(--hair)] ${className}`}
       style={{ width: size, height: size }}
     >
-      <Character seed={seed} size={size} className="block" />
+      <Monogram seed={seed} initial={initialOf(person.name || person.username)} size={size} />
     </span>
   );
 }

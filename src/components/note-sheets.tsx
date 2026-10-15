@@ -15,13 +15,22 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { clock, type Note, type NoteKind } from "@/lib/notes";
 import { pointLabel, type Book } from "@/lib/books";
 
-const KINDS: [NoteKind, string][] = [
+const KINDS: [Exclude<NoteKind, "ink">, string][] = [
   ["quote", "Quote"],
   ["thought", "Thought"],
   ["voice", "Voice"],
 ];
 
-type Recording = { blob: Blob; url: string; duration: number; wave: number[] };
+export type Recording = { blob: Blob; url: string; duration: number; wave: number[] };
+
+/** Uploads a recording to your own voice folder; returns its path, or null. */
+export async function uploadVoice(userId: string, recording: Recording) {
+  const type = recording.blob.type.split(";")[0] || "audio/webm";
+  const ext = type.includes("mp4") || type.includes("aac") || type.includes("m4a") ? "m4a" : type.includes("ogg") ? "ogg" : "webm";
+  const path = `${userId}/${crypto.randomUUID()}.${ext}`;
+  const { error } = await supabaseBrowser().storage.from("voice").upload(path, recording.blob, { contentType: type });
+  return error ? null : path;
+}
 
 /* ---------- Add a note (prototype noteSheet) ---------- */
 
@@ -43,7 +52,7 @@ export function NoteSheet({
 }) {
   const { profile } = useProfile();
   const { closeSheet, toast } = useUi();
-  const [kind, setKind] = useState<NoteKind>("quote");
+  const [kind, setKind] = useState<Exclude<NoteKind, "ink">>("quote");
   const [quote, setQuote] = useState(initialQuote);
   const [text, setText] = useState("");
   const byPercent = mode === "percent";
@@ -64,11 +73,8 @@ export function NoteSheet({
     const supabase = supabaseBrowser();
     let audio_path: string | null = null;
     if (kind === "voice" && recording && profile) {
-      const type = recording.blob.type.split(";")[0] || "audio/webm";
-      const ext = type.includes("mp4") || type.includes("aac") || type.includes("m4a") ? "m4a" : type.includes("ogg") ? "ogg" : "webm";
-      audio_path = `${profile.id}/${crypto.randomUUID()}.${ext}`;
-      const { error: up } = await supabase.storage.from("voice").upload(audio_path, recording.blob, { contentType: type });
-      if (up) {
+      audio_path = await uploadVoice(profile.id, recording);
+      if (!audio_path) {
         setSaving(false);
         return setError("Couldn't upload your voice note. Try again.");
       }
@@ -158,7 +164,7 @@ export function NoteSheet({
 }
 
 /** Record a voice note with a live waveform (prototype .rec). */
-function Recorder({ value, onChange }: { value: Recording | null; onChange: (r: Recording | null) => void }) {
+export function Recorder({ value, onChange }: { value: Recording | null; onChange: (r: Recording | null) => void }) {
   const [live, setLive] = useState(false);
   const [state, setState] = useState("Tap to record. Friends hear it when they reach this page.");
   const [bars, setBars] = useState<number[]>(() => Array(32).fill(8));

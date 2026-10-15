@@ -8,9 +8,22 @@ const out = "public/reader";
 mkdirSync(`${out}/fonts`, { recursive: true });
 copyFileSync("node_modules/pdfjs-dist/build/pdf.worker.min.mjs", `${out}/pdf.worker.min.mjs`);
 
-// Book fonts: regular and bold, upright and italic. Latin, plus the extra
+// Book fonts (and handwriting): regular and bold, upright and italic. Latin, plus the extra
 // letters used in Yoruba, Igbo, Hausa and other languages (latin-ext, vietnamese).
-const FONTS = ["poppins", "literata", "lora", "eb-garamond", "atkinson-hyperlegible"];
+const FONTS = [
+  "poppins",
+  "literata",
+  "lora",
+  "eb-garamond",
+  "atkinson-hyperlegible",
+  // Handwriting, for notes in the margins.
+  "caveat",
+  "kalam",
+  "patrick-hand",
+  "gochi-hand",
+  "reenie-beanie",
+  "homemade-apple",
+];
 const SUBSETS = ["latin", "latin-ext", "vietnamese"];
 let css = "";
 for (const font of FONTS) {

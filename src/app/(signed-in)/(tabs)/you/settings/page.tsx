@@ -10,6 +10,7 @@ import { BetaSwitchCard } from "@/components/invite-codes";
 import { ImportSheet } from "@/components/import-sheet";
 import { ReadingPrefsSheet } from "@/components/prefs";
 import { EbooksSheet } from "@/components/ebook-sheets";
+import { HandwritingName, HandwritingSheet } from "@/components/handwriting-sheet";
 import { TogetherHeader } from "@/components/together-bits";
 import { useProfile } from "@/components/profile-provider";
 import { useUi } from "@/components/ui";
@@ -63,6 +64,15 @@ export default function SettingsPage() {
           title="Reading preferences"
           sub="Favourite books, tropes, genres and spotlights for Discover"
           onClick={() => openSheet(<ReadingPrefsSheet />)}
+        />
+        <SheetRow
+          title="My handwriting"
+          sub={
+            <>
+              For notes in your books&apos; margins · <HandwritingName />
+            </>
+          }
+          onClick={() => openSheet(<HandwritingSheet />)}
         />
         <SheetRow
           title="Ebooks on this device"

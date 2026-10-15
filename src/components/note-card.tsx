@@ -9,6 +9,8 @@ import { useProfile } from "./profile-provider";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { ago, clock, fakeWave, type Note } from "@/lib/notes";
 import { pointLabel } from "@/lib/books";
+import { TABS } from "@/lib/annotations";
+import { InkSketch } from "./reader/ink";
 
 type Props = {
   note: Note;
@@ -53,7 +55,17 @@ export function NoteCard({ note, showBook, revealing, onLike, onReply, onShare, 
             <Cover thumb book={{ title: note.book_title ?? "", author: "", cover_url: note.book_cover ?? null }} className="w-7" style={{ borderRadius: 3, boxShadow: "none", padding: 2 }} />
           </span>
         )}
-        <span className={`rounded-full bg-soft px-2.5 py-1 text-xs font-semibold whitespace-nowrap ${showBook ? "ml-2" : "ml-auto"}`}>{where}</span>
+        {mine && note.shared === false && (
+          <span className={`flex items-center gap-1 rounded-full border border-line px-2 py-1 text-[11px] font-medium whitespace-nowrap text-muted ${showBook ? "ml-2" : "ml-auto"}`}>
+            <IconLock className="h-3 w-3" />
+            Only you
+          </span>
+        )}
+        <span
+          className={`rounded-full bg-soft px-2.5 py-1 text-xs font-semibold whitespace-nowrap ${showBook || (mine && note.shared === false) ? "ml-2" : "ml-auto"}`}
+        >
+          {where}
+        </span>
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col justify-center gap-2.5 pt-3 pb-2">
@@ -113,17 +125,48 @@ function FootButton({ label, on, onClick, children }: { label: string; on?: bool
 }
 
 export function Body({ note }: { note: Note }) {
+  const tab = note.tab ? TABS[note.tab] : null;
+  // Your coloured tab, if the note has one.
+  const tint = tab ? { background: `${tab.colour}66` } : undefined;
+  if (note.kind === "ink")
+    return note.ink ? <InkSketch ink={note.ink} className="max-w-full text-ink" /> : null;
   if (note.kind === "quote")
     return (
       <>
         <p className="m-0 text-lg leading-normal font-medium tracking-[-0.01em]">
-          <mark className="quote-mark">{note.quote}</mark>
+          <mark className={`quote-mark ${note.mark === "underline" ? "underline decoration-2 underline-offset-4" : ""}`} style={tint}>
+            {note.quote}
+          </mark>
         </p>
+        {tab && <span className="text-xs text-muted">{tab.label}</span>}
         {note.text && <p className="m-0 text-[15px] text-muted">{note.text}</p>}
       </>
     );
-  if (note.kind === "thought") return <p className="m-0 text-[19px] leading-[1.45] font-medium tracking-[-0.01em]">{note.text}</p>;
-  return <VoicePlayer note={note} />;
+  if (note.kind === "thought")
+    return (
+      <>
+        {note.quote && (
+          <p className="m-0 text-[15px] text-muted">
+            <mark className="quote-mark" style={tint}>
+              {note.quote}
+            </mark>
+          </p>
+        )}
+        <p className="m-0 text-[19px] leading-[1.45] font-medium tracking-[-0.01em]">{note.text}</p>
+      </>
+    );
+  return (
+    <>
+      {note.quote && (
+        <p className="m-0 text-[15px] text-muted">
+          <mark className="quote-mark" style={tint}>
+            {note.quote}
+          </mark>
+        </p>
+      )}
+      <VoicePlayer note={note} />
+    </>
+  );
 }
 
 /** Stand-in shapes behind the blur. The real words never reach the phone. */

@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Ink, TabKey } from "./annotations";
 
-export type NoteKind = "quote" | "thought" | "voice";
+export type NoteKind = "quote" | "thought" | "voice" | "ink";
 
 /**
  * A note as the server sends it. When `locked` is true the server has left
@@ -24,6 +25,13 @@ export type Note = {
   likes: number;
   liked: boolean;
   replies: number;
+  // Where it sits in an ebook and how it's drawn there (book_notes only).
+  cfi?: string | null;
+  tab?: TabKey | null;
+  mark?: "highlight" | "underline" | null;
+  /** False for private notes, which only their writer sees. */
+  shared?: boolean;
+  ink?: Ink | null;
   // Present on feed and saved lines.
   book_title?: string;
   book_author?: string;

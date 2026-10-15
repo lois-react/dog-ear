@@ -17,7 +17,7 @@ export default function PrivacyPage() {
           use Google, we get your name, email and profile photo from Google.
         </li>
         <li>
-          <b>Your profile:</b> name, username, photo or dog character, yearly goal, theme, and the reading preferences you choose.
+          <b>Your profile:</b> name, username, photo or avatar colour, yearly goal, theme, and the reading preferences you choose.
         </li>
         <li>
           <b>Your reading:</b> the books on your shelf, your page or percentage, dates, ratings, vibe checks, tropes and reading sessions.

@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useParams } from "next/navigation";
-import { IconList, IconSearch, IconX } from "@/components/icons";
+import { IconList, IconMic, IconPen, IconSearch, IconShare, IconX } from "@/components/icons";
 import { useGoBack } from "@/components/close-button";
 import { NoteSheet } from "@/components/note-sheets";
 import { useProfile } from "@/components/profile-provider";
@@ -13,7 +13,24 @@ import { useFinishSheet } from "@/components/taste-sheets";
 import { EpubView } from "@/components/reader/epub-view";
 import { PdfView } from "@/components/reader/pdf-view";
 import { AppearanceSheet, ContentsSheet, SearchBookSheet } from "@/components/reader/reader-sheets";
-import type { ReaderApi, ReaderHandlers } from "@/components/reader/reader-bits";
+import type { MarkSpec, ReaderApi, ReaderHandlers } from "@/components/reader/reader-bits";
+import {
+  AnnotationSheet,
+  DefineSheet,
+  FriendNoteSheet,
+  InkLayer,
+  MarginLayer,
+  MarginNoteSheet,
+  MyNotesSheet,
+  TabPicker,
+  Tool,
+  ToolIcons,
+  VoiceAnnotationSheet,
+  type InkControls,
+} from "@/components/reader/annotate";
+import { useShareQuote } from "@/components/share-sheet";
+import { INK_COLOURS, TABS, handwritingOf, saveAnnotation, useHandwriting, type HandKey, type TabKey } from "@/lib/annotations";
+import type { Note } from "@/lib/notes";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { position, type Book } from "@/lib/books";
 import { bookNotes } from "@/lib/notes";
@@ -37,10 +54,45 @@ export function ReaderView() {
   const [pdfPage, setPdfPage] = useState<{ page: number; pages: number } | null>(null);
   const [chapter, setChapter] = useState<{ name: string | null; left: number | null }>({ name: null, left: null });
   const [atEnd, setAtEnd] = useState(false);
-  const [picked, setPicked] = useState<{ text: string; clear: () => void } | null>(null);
+  const [picked, setPicked] = useState<{ text: string; clear: () => void; cfi?: string } | null>(null);
+  const [marking, setMarking] = useState<"highlight" | "underline" | null>(null);
+  const [notes, setNotes] = useState<Note[]>([]);
+  const [hands, setHands] = useState<Record<string, HandKey>>({});
+  const [tick, setTick] = useState(0);
+  const [pen, setPen] = useState<{ on: boolean; colour: string; erasing: boolean }>({ on: false, colour: "currentColor", erasing: false });
+  const ink = useRef<InkControls | null>(null);
+  const shareQuote = useShareQuote();
   const [api, setApi] = useState<ReaderApi | null>(null);
   const userId = profile?.id;
   const close = useGoBack(`/book/${id}`);
+  const [myHand] = useHandwriting(userId);
+
+  // Everyone's notes in this book that you may see (yours, and friends' you've reached).
+  const loadNotes = useCallback(async () => {
+    const n = await bookNotes(supabaseBrowser(), id);
+    if (!n) return;
+    setNotes(n);
+    const others = [...new Set(n.filter((x) => x.user_id !== userId && !x.locked && x.cfi).map((x) => x.user_id))];
+    if (others.length) handwritingOf(others).then((h) => setHands((old) => ({ ...old, ...h })));
+  }, [id, userId]);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loading the book's notes when it opens
+    if (userId) loadNotes();
+  }, [userId, loadNotes]);
+  const allHands = useMemo(() => (userId ? { ...hands, [userId]: myHand } : hands), [hands, userId, myHand]);
+  const mine = useMemo(() => notes.filter((n) => n.user_id === userId), [notes, userId]);
+  const marks: MarkSpec[] = useMemo(
+    () =>
+      mine
+        .filter((n) => n.cfi && n.kind !== "ink")
+        .map((n) => ({
+          id: n.id,
+          cfi: n.cfi!,
+          type: n.kind === "quote" ? (n.mark ?? "highlight") : "underline",
+          colour: n.tab ? TABS[n.tab].colour : n.kind === "quote" ? TABS.quotable.colour : "#9A9286",
+        })),
+    [mine],
+  );
 
   useEffect(() => {
     if (!userId) return;
@@ -92,10 +144,13 @@ export function ReaderView() {
     const nowLocked = new Set(notes.filter((n) => n.locked).map((n) => n.id));
     if (locked.current) {
       const opened = [...locked.current].filter((n) => !nowLocked.has(n)).length;
-      if (opened) toast(opened === 1 ? "You unlocked a friend's note" : `You unlocked ${opened} friends' notes`);
+      if (opened) {
+        toast(opened === 1 ? "You unlocked a friend's note" : `You unlocked ${opened} friends' notes`);
+        loadNotes();
+      }
     }
     locked.current = nowLocked;
-  }, [book, entry, setPage, setPercent, toast, userId, id]);
+  }, [book, entry, setPage, setPercent, toast, userId, id, loadNotes]);
 
   useEffect(() => {
     if (!book) return;
@@ -134,7 +189,15 @@ export function ReaderView() {
       if (cfi) exact.current = { cfi, share: s };
       if (userId) savePlace(userId, id, s !== null ? { cfi, page, percent: s * 100 } : { cfi, page }).catch(() => {});
     },
-    onSelect: (text, clear) => setPicked({ text: text.slice(0, 1000), clear }),
+    onSelect: (text, clear, cfi) => {
+      setMarking(null);
+      setPicked({ text: text.slice(0, 1000), clear, cfi });
+    },
+    onMarkTap: (noteId) => {
+      const n = notes.find((x) => x.id === noteId);
+      if (n) openNote(n);
+    },
+    onView: () => setTick((t) => t + 1),
     onToggleChrome: () => setChrome((c) => !c),
     onControls: (a) => setApi(a),
     onLocations: (json) => userId && savePlace(userId, id, { locations: json }).catch(() => {}),
@@ -164,6 +227,46 @@ export function ReaderView() {
     );
     picked?.clear();
     setPicked(null);
+  }
+
+  /** Where a new note goes: the page (or percent) you're on. */
+  function here() {
+    const s = share ?? 0;
+    const byPercent = !book?.pages || entry(id)?.progress_mode === "percent";
+    return byPercent
+      ? { page: null, percent: Math.max(0.1, Math.round(s * 1000) / 10) }
+      : { page: Math.max(1, Math.round(s * (book?.pages ?? 0))), percent: null };
+  }
+
+  function clearPick() {
+    picked?.clear();
+    setPicked(null);
+    setMarking(null);
+  }
+
+  async function mark(type: "highlight" | "underline", tab: TabKey) {
+    if (!book || !picked?.cfi) return;
+    const r = await saveAnnotation({ book_id: book.id, ...here(), kind: "quote", cfi: picked.cfi, quote: picked.text, tab, mark: type });
+    if (r.error) return toast(r.error);
+    toast(`${TABS[tab].label} · only you can see it`);
+    clearPick();
+    loadNotes();
+  }
+
+  function base() {
+    return { book_id: id, ...here(), cfi: picked!.cfi!, quote: picked!.text };
+  }
+
+  function openNote(n: Note) {
+    if (n.user_id !== userId) return openSheet(<FriendNoteSheet note={n} bookTitle={book?.title ?? ""} onChanged={loadNotes} />);
+    openSheet(
+      <AnnotationSheet
+        note={n}
+        bookTitle={book?.title ?? ""}
+        onChanged={loadNotes}
+        onCard={(quote) => book && shareQuote({ quote } as Note, book)}
+      />,
+    );
   }
 
   const where =
@@ -212,7 +315,7 @@ export function ReaderView() {
       </main>
     );
 
-  const round = "grid h-10 w-10 flex-none place-items-center rounded-full border border-hair bg-card shadow-card";
+  const round = "grid h-9 w-9 flex-none place-items-center rounded-full border border-hair bg-card shadow-card md:h-10 md:w-10";
   const isEpub = file?.kind === "epub";
 
   return (
@@ -223,7 +326,35 @@ export function ReaderView() {
       {file && prefs && (
         <div className="absolute inset-0">
           {isEpub ? (
-            <EpubView file={file.blob} startCfi={place?.cfi} savedLocations={place?.locations} prefs={prefs} handlers={handlers} />
+            <EpubView
+              file={file.blob}
+              startCfi={place?.cfi}
+              savedLocations={place?.locations}
+              prefs={prefs}
+              handlers={handlers}
+              marks={marks}
+              penMode={pen.on}
+            >
+              {api && userId && (
+                <>
+                  <MarginLayer api={api} notes={notes} myId={userId} hands={allHands} tick={tick} onOpen={openNote} />
+                  <InkLayer
+                    api={api}
+                    inks={mine.filter((n) => n.kind === "ink")}
+                    penMode={pen.on}
+                    colour={pen.colour}
+                    erasing={pen.erasing}
+                    width={2.4}
+                    tick={tick}
+                    where={here}
+                    bookId={id}
+                    inkColour={theme?.colours.ink ?? "#111"}
+                    onControls={(c) => (ink.current = c)}
+                    onSaved={loadNotes}
+                  />
+                </>
+              )}
+            </EpubView>
           ) : (
             <div className="h-full pt-[max(env(safe-area-inset-top),12px)] pb-[max(env(safe-area-inset-bottom),12px)]">
               <PdfView file={file.blob} startPage={place?.page} handlers={handlers} />
@@ -260,6 +391,34 @@ export function ReaderView() {
             </button>
             <button
               type="button"
+              aria-label="All my notes in this book"
+              onClick={() =>
+                openSheet(
+                  <MyNotesSheet
+                    notes={mine}
+                    book={{ title: book?.title ?? "", author: book?.author ?? "" }}
+                    onJump={async (n) => {
+                      await api.goTo(n.cfi!);
+                      api.flash(n.cfi!);
+                    }}
+                  />,
+                )
+              }
+              className={round}
+            >
+              {ToolIcons.notes}
+            </button>
+            <button
+              type="button"
+              aria-label={pen.on ? "Stop drawing" : "Draw with Apple Pencil"}
+              aria-pressed={pen.on}
+              onClick={() => (pen.on ? ink.current?.finish().then(() => setPen((p) => ({ ...p, on: false }))) : (clearPick(), setPen((p) => ({ ...p, on: true, erasing: false }))))}
+              className={`${round} ${pen.on ? "!bg-ink text-inv" : ""}`}
+            >
+              <IconPen className="h-[18px] w-[18px]" />
+            </button>
+            <button
+              type="button"
               aria-label="Appearance: theme, font, text size and page turning"
               onClick={() => openSheet(<AppearanceSheet />)}
               className={`${round} text-[15px] font-semibold`}
@@ -274,7 +433,7 @@ export function ReaderView() {
 
       {/* Bottom: where you are, save a quote, the end */}
       <div
-        className={`absolute inset-x-0 bottom-0 bg-card/90 px-4 pt-3 pb-[max(env(safe-area-inset-bottom),12px)] backdrop-blur-md transition-opacity ${chrome || picked || atEnd ? "opacity-100" : "pointer-events-none opacity-0"}`}
+        className={`absolute inset-x-0 bottom-0 bg-card/90 px-4 pt-3 pb-[max(env(safe-area-inset-bottom),12px)] backdrop-blur-md transition-opacity ${chrome || picked || atEnd || pen.on ? "opacity-100" : "pointer-events-none opacity-0"}`}
       >
         {atEnd && entry(id)?.status !== "read" && (
           <div className="mx-auto mb-2.5 flex max-w-[460px] items-center gap-3 rounded-[18px] border border-hair bg-card px-4 py-3 shadow-card">
@@ -284,19 +443,99 @@ export function ReaderView() {
             </button>
           </div>
         )}
-        {picked ? (
-          <div className="mx-auto flex max-w-[460px] items-center gap-2">
-            <button type="button" className="btn flex-1 py-3" onClick={saveQuote}>
-              Save as quote
+        {pen.on ? (
+          <div className="mx-auto flex max-w-[560px] items-center gap-1.5" role="toolbar" aria-label="Pencil">
+            {INK_COLOURS.map((c) => (
+              <button
+                key={c.key}
+                type="button"
+                aria-label={`${c.label} ink`}
+                aria-pressed={!pen.erasing && pen.colour === c.colour}
+                onClick={() => setPen((p) => ({ ...p, colour: c.colour, erasing: false }))}
+                className={`grid h-11 w-11 flex-none place-items-center rounded-full ${!pen.erasing && pen.colour === c.colour ? "ring-2 ring-ink" : ""}`}
+              >
+                <span className="h-6 w-6 rounded-full" style={{ background: c.colour === "currentColor" ? "var(--ink)" : c.colour }} />
+              </button>
+            ))}
+            <button
+              type="button"
+              aria-label="Eraser"
+              aria-pressed={pen.erasing}
+              onClick={() => setPen((p) => ({ ...p, erasing: !p.erasing }))}
+              className={`grid h-11 w-11 flex-none place-items-center rounded-full ${pen.erasing ? "bg-ink text-inv" : ""}`}
+            >
+              {ToolIcons.eraser}
+            </button>
+            <button type="button" aria-label="Undo" onClick={() => ink.current?.undo()} className="grid h-11 w-11 flex-none place-items-center rounded-full">
+              {ToolIcons.undo}
             </button>
             <button
               type="button"
-              aria-label="Cancel"
-              className="grid h-12 w-12 flex-none place-items-center rounded-full border border-hair bg-card shadow-card"
-              onClick={() => {
-                picked.clear();
-                setPicked(null);
+              className="btn ml-auto w-auto flex-none px-5 py-2.5"
+              onClick={async () => {
+                await ink.current?.finish();
+                setPen((p) => ({ ...p, on: false }));
               }}
+            >
+              Done
+            </button>
+          </div>
+        ) : picked && marking ? (
+          <div className="mx-auto max-w-[560px]">
+            <div className="mb-2 flex items-center text-xs text-muted">
+              <span className="flex-1">{marking === "highlight" ? "Highlight" : "Underline"} with which tab?</span>
+              <button type="button" className="linkbtn text-xs" onClick={() => setMarking(null)}>
+                Back
+              </button>
+            </div>
+            <TabPicker onPick={(t) => mark(marking, t)} />
+          </div>
+        ) : picked ? (
+          <div className="mx-auto flex max-w-[560px] items-center gap-1" role="toolbar" aria-label="Selected text">
+            {picked.cfi && <Tool label="Highlight" icon={ToolIcons.highlight} onClick={() => setMarking("highlight")} />}
+            {picked.cfi && <Tool label="Underline" icon={ToolIcons.underline} onClick={() => setMarking("underline")} />}
+            {picked.cfi && (
+              <Tool
+                label="Note"
+                icon={<IconPen className="h-5 w-5" />}
+                onClick={() => {
+                  openSheet(<MarginNoteSheet base={base()} onSaved={loadNotes} />);
+                  clearPick();
+                }}
+              />
+            )}
+            {picked.cfi && userId && (
+              <Tool
+                label="Voice"
+                icon={<IconMic className="h-5 w-5" />}
+                onClick={() => {
+                  openSheet(<VoiceAnnotationSheet base={base()} userId={userId} onSaved={loadNotes} />);
+                  clearPick();
+                }}
+              />
+            )}
+            <Tool
+              label="Card"
+              icon={<IconShare className="h-5 w-5" />}
+              onClick={() => {
+                if (book) shareQuote({ quote: picked.text } as Note, book);
+                clearPick();
+              }}
+            />
+            <Tool
+              label="Define"
+              icon={ToolIcons.define}
+              onClick={() => {
+                openSheet(<DefineSheet text={picked.text} />);
+                clearPick();
+              }}
+            />
+            {!picked.cfi && <Tool label="Save quote" icon={ToolIcons.highlight} onClick={saveQuote} />}
+            <button
+              type="button"
+              aria-label="Cancel"
+              className="grid h-11 w-11 flex-none place-items-center rounded-full border border-hair bg-card shadow-card"
+              onClick={clearPick}
             >
               <IconX className="h-4 w-4" />
             </button>

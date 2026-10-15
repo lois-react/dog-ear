@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Book as EpubBook, Rendition, Contents, NavItem } from "epubjs";
-import { MARGINS, THEMES, bookCss, type ReaderPrefs } from "@/lib/reader-prefs";
+import { MARGINS, NOTE_MARGIN, THEMES, bookCss, type ReaderPrefs } from "@/lib/reader-prefs";
 import { curl, toPath, toPoints, type Pt, type Rect } from "./curl-geometry";
-import type { ReaderApi, ReaderHandlers, SearchHit, TocItem } from "./reader-bits";
+import type { MarkSpec, ReaderApi, ReaderHandlers, SearchHit, TocItem } from "./reader-bits";
 
 type Dir = "next" | "prev";
 type Loc = {
@@ -27,7 +27,9 @@ const ease = (t: number) => 1 - Math.pow(1 - t, 3);
  *   turn with the same animation.
  * - Slide: the page slides across, following your finger.
  * - Scroll: one long column, top to bottom.
- * Tap the middle for the controls; select text to save a quote.
+ * Tap the middle for the controls; select text to annotate it.
+ * `marks` are your highlights and underlines; `children` sit over the page
+ * (margin notes, Pencil ink) and turn with it.
  */
 export function EpubView({
   file,
@@ -35,12 +37,18 @@ export function EpubView({
   savedLocations,
   prefs,
   handlers,
+  marks = [],
+  penMode = false,
+  children,
 }: {
   file: Blob;
   startCfi?: string;
   savedLocations?: string;
   prefs: ReaderPrefs;
   handlers: ReaderHandlers;
+  marks?: MarkSpec[];
+  penMode?: boolean;
+  children?: ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const topLayer = useRef<HTMLDivElement>(null);
@@ -72,11 +80,25 @@ export function EpubView({
     toc: [] as TocItem[],
     neighbour: { key: "", ready: Promise.resolve() as Promise<unknown>, ok: false },
     busy: false,
-    drag: null as null | { dir: Dir; id: number; x0: number; y0: number; t0: number; corner: Pt; finger: Pt; moved: boolean; last: { x: number; t: number } },
+    drag: null as null | {
+      dir: Dir;
+      id: number;
+      x0: number;
+      y0: number;
+      t0: number;
+      corner: Pt;
+      finger: Pt;
+      moved: boolean;
+      last: { x: number; t: number };
+      /** False at the first or last page (or mid-turn): a tap can still open a note. */
+      canTurn: boolean;
+    },
     frame: 0,
   });
 
   const mode = prefs.turn === "scroll" ? "scroll" : "pages";
+  // Bumped each time the book is laid out afresh, so marks get drawn again.
+  const [gen, setGen] = useState(0);
 
   /* ---------- Opening the book (once per file) ---------- */
   useEffect(() => {
@@ -104,7 +126,7 @@ export function EpubView({
       const b = s.book;
       s.book = null;
       if (b)
-        b.opened
+        b.ready
           .then(() => s.measuring)
           .then(() => b.destroy())
           .catch(() => {});
@@ -169,24 +191,30 @@ export function EpubView({
       a.on("click", (e: MouseEvent) => {
         const sel = (e.view as Window | null)?.getSelection?.();
         if (sel && !sel.isCollapsed) return;
+        // A tap on one of your highlights opens it instead.
+        const fr = ((e.view as Window | null)?.frameElement as HTMLElement | null)?.getBoundingClientRect();
+        if (fr && tapThrough(fr.left + e.clientX, fr.top + e.clientY)) return;
         h.current.onToggleChrome();
       });
       a.on("keyup", onKey);
       a.on("selected", async (cfiRange: string, contents: Contents) => {
         const range = await s.book?.getRange(cfiRange);
         const text = range?.toString().replace(/\s+/g, " ").trim();
-        if (text) h.current.onSelect(text, () => contents.window.getSelection()?.removeAllRanges());
+        if (text) h.current.onSelect(text, () => contents.window.getSelection()?.removeAllRanges(), cfiRange);
       });
       a.on("relocated", (loc: Loc) => {
         s.loc = loc;
         s.cfi = loc.start.cfi;
         report();
+        h.current.onView?.();
         if (mode === "pages") setTimeout(() => prepare("next"), 120);
       });
 
+      a.on("resized", () => h.current.onView?.());
       s.measuring = a.display(s.cfi || undefined);
       await s.measuring;
       if (cancelled) return;
+      setGen((g) => g + 1);
       h.current.onReady();
 
       // A page map makes percentages exact. Work it out once, then reuse it.
@@ -224,7 +252,7 @@ export function EpubView({
   }, [file, mode]);
 
   /* ---------- Settings that apply without reopening the book ---------- */
-  const typography = `${prefs.theme}|${prefs.font}|${prefs.spacing}|${prefs.size}|${prefs.margins}`;
+  const typography = `${prefs.theme}|${prefs.font}|${prefs.spacing}|${prefs.size}|${prefs.margins}|${prefs.marginNotes}`;
   useEffect(() => {
     const s = st.current;
     const rs = [s.a, s.b].filter(Boolean) as Rendition[];
@@ -241,10 +269,36 @@ export function EpubView({
         } catch {}
       });
       s.neighbour.key = "";
-      if (s.cfi) s.a?.display(s.cfi);
+      if (s.cfi) s.a?.display(s.cfi).then(() => h.current.onView?.());
     }, 250);
     return () => clearTimeout(t);
   }, [typography]);
+
+  /* ---------- Your highlights and underlines ---------- */
+  const dark = THEMES[prefs.theme].dark;
+  useEffect(() => {
+    const s = st.current;
+    const rs = [s.a, s.b].filter(Boolean) as Rendition[];
+    for (const r of rs)
+      for (const m of marks) {
+        // Underlines draw their own black lines, so their colour comes from CSS (globals.css, .pc-underline).
+        const styles =
+          m.type === "highlight"
+            ? { fill: m.colour, "fill-opacity": dark ? "0.42" : "0.5", style: `mix-blend-mode:${dark ? "screen" : "multiply"}` }
+            : { style: `--mark:${m.colour}` };
+        try {
+          // Taps are matched to marks by tapThrough(), so the edges and the page behave the same.
+          r.annotations[m.type](m.cfi, { id: m.id }, () => {}, `pc-${m.type}`, styles);
+        } catch {}
+      }
+    return () => {
+      for (const r of rs)
+        for (const m of marks)
+          try {
+            r.annotations.remove(m.cfi, m.type);
+          } catch {}
+    };
+  }, [marks, gen, dark]);
 
   /* ---------- Where you are ---------- */
   function report() {
@@ -443,19 +497,31 @@ export function EpubView({
   /* ---------- Holding an edge: the page follows your finger or Pencil ---------- */
   function onDown(e: React.PointerEvent, dir: Dir) {
     const s = st.current;
-    if (s.busy || mode === "scroll" || blocked(dir)) return;
+    if (mode === "scroll") return;
+    const canTurn = !s.busy && !blocked(dir);
     const r = box.current!.getBoundingClientRect();
     const x = e.clientX - r.left;
     const y = e.clientY - r.top;
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    s.drag = { dir, id: e.pointerId, x0: x, y0: y, t0: performance.now(), corner: cornerFor(dir, y), finger: { x, y }, moved: false, last: { x, t: performance.now() } };
-    prepare(dir);
+    s.drag = {
+      dir,
+      id: e.pointerId,
+      x0: x,
+      y0: y,
+      t0: performance.now(),
+      corner: cornerFor(dir, y),
+      finger: { x, y },
+      moved: false,
+      last: { x, t: performance.now() },
+      canTurn,
+    };
+    if (canTurn) prepare(dir);
   }
 
   function onMove(e: React.PointerEvent) {
     const s = st.current;
     const d = s.drag;
-    if (!d || e.pointerId !== d.id) return;
+    if (!d || e.pointerId !== d.id || !d.canTurn) return;
     const r = box.current!.getBoundingClientRect();
     const x = e.clientX - r.left;
     const y = e.clientY - r.top;
@@ -476,7 +542,11 @@ export function EpubView({
     const d = s.drag;
     if (!d || e.pointerId !== d.id) return;
     s.drag = null;
-    if (!d.moved) return void turn(d.dir); // a tap
+    if (!d.moved) {
+      // A tap: on a note in the margin or a highlight near the edge, open that; otherwise turn.
+      if (tapThrough(e.clientX, e.clientY) || !d.canTurn) return;
+      return void turn(d.dir);
+    }
     const page = turningPage(d.dir);
     const w = p.current.turn === "slide" ? pages().all.x1 : page.x1 - page.x0;
     const pulled = d.dir === "next" ? d.corner.x - d.finger.x : d.finger.x - d.corner.x;
@@ -494,6 +564,24 @@ export function EpubView({
     } finally {
       s.busy = false;
     }
+  }
+
+  /** Opens whatever of yours is under a tap (a margin note, a highlight). True if something was there. */
+  function tapThrough(x: number, y: number) {
+    const top = topLayer.current;
+    if (!top) return false;
+    const inside = (r: DOMRect) => x >= r.left && x <= r.right && y >= r.top - 3 && y <= r.bottom + 3;
+    for (const b of top.querySelectorAll<HTMLButtonElement>("button"))
+      if (inside(b.getBoundingClientRect())) {
+        b.click();
+        return true;
+      }
+    for (const g of top.querySelectorAll<SVGGElement>("g[data-id]"))
+      if ([...g.querySelectorAll("rect")].some((r) => inside(r.getBoundingClientRect()))) {
+        h.current.onMarkTap?.(g.dataset.id!);
+        return true;
+      }
+    return false;
   }
 
   function onKey(e: KeyboardEvent) {
@@ -529,6 +617,71 @@ export function EpubView({
       }
       return hits;
     },
+    rect: (cfi: string) => {
+      const a = st.current.a;
+      const b = box.current?.getBoundingClientRect();
+      if (!a || !b) return null;
+      let range: Range | null = null;
+      try {
+        range = (a as unknown as { getRange: (c: string) => Range | null }).getRange(cfi);
+      } catch {}
+      const doc = range?.startContainer.ownerDocument;
+      const frame = (doc?.defaultView?.frameElement as HTMLElement | null)?.getBoundingClientRect();
+      if (!range || !frame) return null;
+      const r = range.getClientRects()[0] ?? range.getBoundingClientRect();
+      const x = frame.left + r.left - b.left;
+      const y = frame.top + r.top - b.top;
+      if (x + r.width <= 0 || x >= b.width || y >= b.height || y + r.height <= 0) return null;
+      return { x, y, w: r.width, h: r.height };
+    },
+    anchorAt: (x: number, y: number) => {
+      const a = st.current.a;
+      const b = box.current?.getBoundingClientRect();
+      if (!a || !b || !topTarget.current) return null;
+      const frames = [...topTarget.current.querySelectorAll("iframe")];
+      // Ink is often in the margin: look for the nearest words, moving in towards the page.
+      const mid = b.width / 2;
+      for (let step = 0; step < 40; step++) {
+        const px = b.left + x + Math.sign(mid - x) * step * 14;
+        const py = b.top + y + (step % 2 ? 6 : -6) * Math.floor(step / 6);
+        for (const fr of frames) {
+          const fb = fr.getBoundingClientRect();
+          if (px < fb.left || px > fb.right || py < fb.top || py > fb.bottom || px < b.left || px > b.right) continue;
+          const doc = fr.contentDocument;
+          if (!doc) continue;
+          const range = caretAt(doc, px - fb.left, py - fb.top);
+          if (!range) continue;
+          const node = range.startContainer;
+          if (node.nodeType !== Node.TEXT_NODE || !(node.textContent ?? "").trim()) continue;
+          const len = (node.textContent ?? "").length;
+          const o = range.startOffset;
+          if (o < len) range.setEnd(node, o + 1);
+          else if (o > 0) range.setStart(node, o - 1);
+          else continue;
+          const contents = (a.getContents() as unknown as Contents[]).find((cc) => cc.document === doc);
+          if (!contents) continue;
+          const r = range.getClientRects()[0] ?? range.getBoundingClientRect();
+          return { cfi: contents.cfiFromRange(range), x: fb.left + r.left - b.left, y: fb.top + r.top - b.top };
+        }
+      }
+      return null;
+    },
+    frame: () => {
+      const b = box.current?.getBoundingClientRect();
+      const cs = topLayer.current ? getComputedStyle(topLayer.current) : null;
+      return {
+        w: b?.width ?? 0,
+        h: b?.height ?? 0,
+        left: cs ? parseFloat(cs.paddingLeft) : 0,
+        right: cs ? parseFloat(cs.paddingRight) : 0,
+        spread: (b?.width ?? 0) >= SPREAD_WIDTH && mode === "pages",
+      };
+    },
+    layout: () => {
+      const b = box.current?.getBoundingClientRect();
+      const q = p.current;
+      return `${Math.round(b?.width ?? 0)}x${Math.round(b?.height ?? 0)}|${q.size}|${q.font}|${q.spacing}|${q.margins}|${q.marginNotes}|${mode}`;
+    },
     flash: (cfi: string) => {
       const a = st.current.a;
       if (!a) return;
@@ -539,17 +692,25 @@ export function EpubView({
 
   const c = THEMES[prefs.theme].colours;
   const [mx, mxWide] = MARGINS[prefs.margins].px;
-  const pad = `calc(${TOP}px + env(safe-area-inset-top)) var(--pc-mx) calc(${BOTTOM}px + env(safe-area-inset-bottom))`;
+  // Side margins: wider on tablets, and wider still on the side kept for your notes.
+  const notes = prefs.marginNotes;
+  const tablet = notes ? Math.max(mxWide, NOTE_MARGIN.single) : mxWide;
+  const spread = notes ? Math.max(mxWide, NOTE_MARGIN.spread) : mxWide;
+  const marginCss =
+    `[data-testid=epub]{--pc-ml:${mx}px;--pc-mr:${mx}px}` +
+    `@media (min-width:768px){[data-testid=epub]{--pc-ml:${mxWide}px;--pc-mr:${tablet}px}}` +
+    (mode === "pages" ? `@media (min-width:${SPREAD_WIDTH}px){[data-testid=epub]{--pc-ml:${spread}px;--pc-mr:${spread}px}}` : "");
+  const pad = `calc(${TOP}px + env(safe-area-inset-top)) var(--pc-mr) calc(${BOTTOM}px + env(safe-area-inset-bottom)) var(--pc-ml)`;
   const layerStyle = { padding: pad, background: c.page } as const;
 
   return (
     <div
       ref={box}
       className="relative h-full w-full overflow-hidden"
-      style={{ background: c.page, ["--pc-mx" as string]: `${mx}px`, ["--pc-mx-wide" as string]: `${mxWide}px` }}
+      style={{ background: c.page }}
       data-testid="epub"
     >
-      <style>{`@media (min-width: 768px){[data-testid=epub]{--pc-mx: var(--pc-mx-wide) !important}}`}</style>
+      <style>{marginCss}</style>
       {mode === "pages" && (
         <div ref={underLayer} className="absolute inset-0" style={{ ...layerStyle, visibility: "hidden" }} aria-hidden="true">
           <div ref={underTarget} className="mx-auto h-full w-full max-w-[1200px]" />
@@ -557,6 +718,7 @@ export function EpubView({
       )}
       <div ref={topLayer} className="absolute inset-0 will-change-transform" style={layerStyle}>
         <div ref={topTarget} className="mx-auto h-full w-full max-w-[1200px]" />
+        {children}
       </div>
 
       {/* The back of the turning page, and its shadow. */}
@@ -581,6 +743,7 @@ export function EpubView({
 
       {/* The page edges: hold and drag to turn, or tap. */}
       {mode === "pages" &&
+        !penMode &&
         (["prev", "next"] as const).map((dir) => (
           <div
             key={dir}
@@ -614,4 +777,15 @@ function shade(hex: string, k: number) {
       .toString(16)
       .padStart(2, "0");
   return `#${ch((n >> 16) & 255)}${ch((n >> 8) & 255)}${ch(n & 255)}`;
+}
+
+/** The text position under a point, in Safari and Chrome (caretRangeFromPoint) or Firefox. */
+function caretAt(doc: Document, x: number, y: number): Range | null {
+  const d = doc as Document & { caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null };
+  if (doc.caretRangeFromPoint) return doc.caretRangeFromPoint(x, y);
+  const pos = d.caretPositionFromPoint?.(x, y);
+  if (!pos) return null;
+  const r = doc.createRange();
+  r.setStart(pos.offsetNode, pos.offset);
+  return r;
 }

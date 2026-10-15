@@ -19,6 +19,8 @@ export type ReaderPrefs = {
   size: number;
   spacing: Spacing;
   margins: Margins;
+  /** On tablets, keep a wide margin on the side for your notes. */
+  marginNotes: boolean;
 };
 
 /** Colours for the page and for the controls around it. */
@@ -69,6 +71,9 @@ export const MARGINS: Record<Margins, { label: string; px: [number, number] }> =
   wide: { label: "Wide", px: [34, 84] },
 };
 
+/** The room kept for notes in the margin on tablets (single page, two-page spread). */
+export const NOTE_MARGIN = { single: 168, spread: 128 };
+
 export const SIZE_MIN = 80;
 export const SIZE_MAX = 170;
 export const SIZE_STEP = 10;
@@ -87,7 +92,7 @@ function defaults(): ReaderPrefs {
     const old = Number(localStorage.getItem(OLD_SIZE_KEY));
     if (old >= SIZE_MIN && old <= SIZE_MAX) size = old;
   } catch {}
-  return { turn: "curl", theme: dark ? "night" : "paper", font: "literata", size, spacing: "normal", margins: "normal" };
+  return { turn: "curl", theme: dark ? "night" : "paper", font: "literata", size, spacing: "normal", margins: "normal", marginNotes: true };
 }
 
 function valid(p: Partial<ReaderPrefs>, d: ReaderPrefs): ReaderPrefs {
@@ -98,6 +103,7 @@ function valid(p: Partial<ReaderPrefs>, d: ReaderPrefs): ReaderPrefs {
     size: typeof p.size === "number" && p.size >= SIZE_MIN && p.size <= SIZE_MAX ? p.size : d.size,
     spacing: p.spacing && p.spacing in SPACING ? p.spacing : d.spacing,
     margins: p.margins && p.margins in MARGINS ? p.margins : d.margins,
+    marginNotes: typeof p.marginNotes === "boolean" ? p.marginNotes : d.marginNotes,
   };
 }
 
