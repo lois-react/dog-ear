@@ -51,7 +51,8 @@ export function UiProvider({ children }: { children: ReactNode }) {
     setMessage(m);
     setShowToast(true);
     clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setShowToast(false), 2200);
+    // Longer messages stay a little longer, so there is time to read them.
+    toastTimer.current = setTimeout(() => setShowToast(false), Math.min(4500, 2200 + m.length * 25));
   }, []);
 
   useEffect(() => {
@@ -105,7 +106,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
 
       <div
         role="status"
-        className={`pointer-events-none fixed top-[calc(16px+env(safe-area-inset-top,0px))] left-1/2 z-20 -translate-x-1/2 rounded-full bg-ink px-[18px] py-2.5 text-[13px] font-medium whitespace-nowrap text-inv transition-all duration-300 ${showToast ? "translate-y-0 opacity-100" : "-translate-y-5 opacity-0"}`}
+        className={`pointer-events-none fixed top-[calc(16px+env(safe-area-inset-top,0px))] left-1/2 z-20 w-max max-w-[min(360px,calc(100vw-32px))] -translate-x-1/2 rounded-[20px] bg-ink px-[18px] py-2.5 text-center text-[13px] leading-[1.4] font-medium text-balance text-inv shadow-pop transition-all duration-300 ${showToast ? "translate-y-0 opacity-100" : "-translate-y-5 opacity-0"}`}
       >
         {message}
       </div>

@@ -23,8 +23,8 @@ export function NudgeCard() {
       );
     toast(
       data
-        ? "Sent. Look in your bell."
-        : "Nothing to nudge you about right now (or you've had each one this month).",
+        ? "Sent. Check your bell."
+        : "Nothing to nudge you about yet. Keep reading.",
     );
   }
 
