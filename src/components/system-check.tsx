@@ -76,10 +76,15 @@ export function SystemCheck() {
       detail: social ? "Not set up yet. Run together-social.sql in Supabase." : "Buddy reads have likes and comments; clubs and buddy reads ring the bell",
     });
     const roles = await col("club_members", "role");
+    const clubSocial = roles ?? (await col("club_post_likes", "post_id"));
     out.push({
       label: "Database: club admins and announcements",
-      ok: !roles,
-      detail: roles ? "Not set up yet. Run club-roles.sql in Supabase." : "Clubs can have admins, moderators and pinned announcements",
+      ok: !clubSocial,
+      detail: roles
+        ? "Not set up yet. Run club-roles.sql in Supabase."
+        : clubSocial
+          ? "Almost: run club-roles-catchup.sql in Supabase (likes and comments)."
+          : "Clubs have admins, moderators, announcements, likes and comments",
     });
     if (!p2) {
       const { data, error } = await supabase.rpc("book_notes", { p_book: "00000000-0000-0000-0000-000000000000" });
