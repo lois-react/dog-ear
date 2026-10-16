@@ -6,7 +6,7 @@ The founder is Lois. She is not a developer, so explain decisions in plain langu
 
 ## Name and logo
 
-The app is called **Pagecove** (written "pagecove" in the logo). The name lives in one place, `src/config/app.ts`; use it from there, never type it out. `public/sw.js`, `public/offline.html` and the Supabase email templates spell it out because they can't import it. Logo files are in `public/brand/` (wordmark, black app icon and its sizes); the `Logo` and `LogoMark` components draw them in the current text colour so they work in dark mode. The GitHub repo, the Supabase project and the web address keep the old dog-ear name, and saved data on phones keeps its `dogear-` keys so nobody loses their settings or ebook files.
+The app is called **Pagecove** (written "pagecove" in the logo). The name lives in one place, `src/config/app.ts`; use it from there, never type it out. `public/sw.js`, `public/offline.html` and the Supabase email templates spell it out because they can't import it. The logo is the **dog-eared p**: a bold p whose bowl is a page with its top corner folded down (Lois's choice, in the app's own black, cream and a warm beige fold `#C9B48C`). Logo files are in `public/brand/` (wordmark, black app icon and its sizes, made from the same shapes as `LogoMark`); the `Logo` and `LogoMark` components draw them in the current text colour so they work in dark mode. The GitHub repo, the Supabase project and the web address keep the old dog-ear name, and saved data on phones keeps its `dogear-` keys so nobody loses their settings or ebook files.
 
 ## The design is already decided
 
