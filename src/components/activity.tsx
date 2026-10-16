@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Avatar } from "./avatar";
 import { Cover } from "./cover";
+import { LogoMark } from "./logo";
 import { useFriends, type Person } from "./friends-provider";
 import { useShelf } from "./shelf-provider";
 import { useUi } from "./ui";
@@ -30,11 +31,14 @@ type Item = {
     | "club_announcement"
     | "buddy_message"
     | "buddy_like"
-    | "buddy_comment";
+    | "buddy_comment"
+    | "nudge";
   book_id: string | null;
   buddy_id?: string | null;
   club_id?: string | null;
   detail?: string | null;
+  /** Where a nudge from Pagecove opens. */
+  link?: string | null;
   created_at: string;
   read_at: string | null;
 };
@@ -43,7 +47,10 @@ type Item = {
 export function useUnread() {
   const [count, setCount] = useState(0);
   const refresh = useCallback(async () => {
-    const { count: n } = await supabaseBrowser().from("activity").select("id", { count: "exact", head: true }).is("read_at", null);
+    const { count: n } = await supabaseBrowser()
+      .from("activity")
+      .select("id", { count: "exact", head: true })
+      .is("read_at", null);
     setCount(n ?? 0);
   }, []);
   useEffect(() => {
@@ -77,30 +84,65 @@ export function ActivitySheet() {
   useEffect(() => {
     (async () => {
       const supabase = supabaseBrowser();
-      const { data } = await supabase.from("activity").select("*").order("created_at", { ascending: false }).limit(50);
+      const { data } = await supabase
+        .from("activity")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(50);
       const list = (data as Item[]) ?? [];
       const actorIds = [...new Set(list.map((i) => i.actor_id))];
-      const bookIds = [...new Set(list.map((i) => i.book_id).filter((b): b is string => !!b))];
-      const clubIds = [...new Set(list.map((i) => i.club_id).filter((c): c is string => !!c))];
+      const bookIds = [
+        ...new Set(list.map((i) => i.book_id).filter((b): b is string => !!b)),
+      ];
+      const clubIds = [
+        ...new Set(list.map((i) => i.club_id).filter((c): c is string => !!c)),
+      ];
       const [{ data: ps }, { data: bs }, { data: cs }] = await Promise.all([
-        actorIds.length ? supabase.from("profiles").select("id, name, username, avatar_url").in("id", actorIds) : Promise.resolve({ data: [] }),
-        bookIds.length ? supabase.from("books").select(BOOK_COLUMNS).in("id", bookIds) : Promise.resolve({ data: [] }),
-        clubIds.length ? supabase.from("clubs").select("id, name").in("id", clubIds) : Promise.resolve({ data: [] }),
+        actorIds.length
+          ? supabase
+              .from("profiles")
+              .select("id, name, username, avatar_url")
+              .in("id", actorIds)
+          : Promise.resolve({ data: [] }),
+        bookIds.length
+          ? supabase.from("books").select(BOOK_COLUMNS).in("id", bookIds)
+          : Promise.resolve({ data: [] }),
+        clubIds.length
+          ? supabase.from("clubs").select("id, name").in("id", clubIds)
+          : Promise.resolve({ data: [] }),
       ]);
-      setClubs(new Map(((cs as { id: string; name: string }[]) ?? []).map((c) => [c.id, c.name])));
+      setClubs(
+        new Map(
+          ((cs as { id: string; name: string }[]) ?? []).map((c) => [
+            c.id,
+            c.name,
+          ]),
+        ),
+      );
       setPeople(new Map(((ps as Person[]) ?? []).map((p) => [p.id, p])));
       setBooks(new Map(((bs as Book[]) ?? []).map((b) => [b.id, b])));
       setItems(list);
       // Opening the bell marks everything as seen.
       if (list.some((i) => !i.read_at)) {
-        await supabase.from("activity").update({ read_at: new Date().toISOString() }).is("read_at", null);
+        await supabase
+          .from("activity")
+          .update({ read_at: new Date().toISOString() })
+          .is("read_at", null);
         window.dispatchEvent(new Event("dogear:activity-read"));
       }
     })();
   }, []);
 
   function open(i: Item) {
-    const to = i.buddy_id ? `/buddy/${i.buddy_id}` : i.club_id ? `/club/${i.club_id}` : i.book_id ? `/book/${i.book_id}` : null;
+    const to = i.link
+      ? i.link
+      : i.buddy_id
+        ? `/buddy/${i.buddy_id}`
+        : i.club_id
+          ? `/club/${i.club_id}`
+          : i.book_id
+            ? `/book/${i.book_id}`
+            : null;
     if (!to) return;
     closeSheet();
     router.push(to);
@@ -113,8 +155,14 @@ export function ActivitySheet() {
         {items?.map((i) => {
           const who = people.get(i.actor_id);
           const book = i.book_id ? books.get(i.book_id) : undefined;
-          const title = <b className="font-semibold">{book?.title ?? "a book"}</b>;
-          const club = <b className="font-semibold">{(i.club_id && clubs.get(i.club_id)) || "your book club"}</b>;
+          const title = (
+            <b className="font-semibold">{book?.title ?? "a book"}</b>
+          );
+          const club = (
+            <b className="font-semibold">
+              {(i.club_id && clubs.get(i.club_id)) || "your book club"}
+            </b>
+          );
           const text = {
             like: <>liked your note on {title}</>,
             reply: <>replied to your note on {title}</>,
@@ -124,21 +172,53 @@ export function ActivitySheet() {
             started: <>started {title}</>,
             finished: <>finished {title}</>,
             buddy_invite: <>invited you to a buddy read of {title}</>,
-            club_invite: <>invited you to the book club <b className="font-semibold">{i.detail}</b></>,
-            checkpoint: <>Buddy read stop tomorrow: reach {i.detail} in {title}</>,
+            club_invite: (
+              <>
+                invited you to the book club{" "}
+                <b className="font-semibold">{i.detail}</b>
+              </>
+            ),
+            checkpoint: (
+              <>
+                Buddy read stop tomorrow: reach {i.detail} in {title}
+              </>
+            ),
             club_like: <>liked your post in {club}</>,
             club_comment: <>commented on your post in {club}</>,
             club_announcement: <>posted an announcement in {club}</>,
             buddy_message: <>wrote in your buddy read of {title}</>,
             buddy_like: <>liked your message in the buddy read of {title}</>,
-            buddy_comment: <>commented on your message in the buddy read of {title}</>,
+            buddy_comment: (
+              <>commented on your message in the buddy read of {title}</>
+            ),
+            nudge: <>{i.detail}</>,
           }[i.kind];
+          const fromApp = i.kind === "nudge";
           return (
-            <div key={i.id} className="flex items-center gap-3 border-b border-line py-3 last:border-0">
-              <Avatar person={who ?? { id: i.actor_id, name: "?" }} />
-              <button type="button" className="flex-1 text-left text-sm leading-[1.4]" onClick={() => open(i)} disabled={!i.book_id && !i.buddy_id && !i.club_id}>
-                {i.kind !== "checkpoint" && <b className="font-semibold">{who?.name || who?.username || "Someone"}</b>} {text}
-                <span className="block text-xs text-muted">{ago(i.created_at)}</span>
+            <div
+              key={i.id}
+              className="flex items-center gap-3 border-b border-line py-3 last:border-0"
+            >
+              {fromApp ? (
+                <LogoMark size={36} className="flex-none text-ink" />
+              ) : (
+                <Avatar person={who ?? { id: i.actor_id, name: "?" }} />
+              )}
+              <button
+                type="button"
+                className="flex-1 text-left text-sm leading-[1.4]"
+                onClick={() => open(i)}
+                disabled={!i.link && !i.book_id && !i.buddy_id && !i.club_id}
+              >
+                {i.kind !== "checkpoint" && !fromApp && (
+                  <b className="font-semibold">
+                    {who?.name || who?.username || "Someone"}
+                  </b>
+                )}{" "}
+                {text}
+                <span className="block text-xs text-muted">
+                  {ago(i.created_at)}
+                </span>
               </button>
               {i.kind === "friend_request" && !done.has(i.id) && (
                 <button
@@ -173,16 +253,33 @@ export function ActivitySheet() {
                   See invite
                 </button>
               )}
-              {book && !["invite", "buddy_invite", "club_invite"].includes(i.kind) && (
-                <button type="button" onClick={() => open(i)} aria-label={`Open ${book.title}`} className="w-[30px] flex-none">
-                  <Cover thumb book={book} style={{ borderRadius: 3, padding: 2 }} />
-                </button>
-              )}
+              {book &&
+                !["invite", "buddy_invite", "club_invite"].includes(i.kind) && (
+                  <button
+                    type="button"
+                    onClick={() => open(i)}
+                    aria-label={`Open ${book.title}`}
+                    className="w-[30px] flex-none"
+                  >
+                    <Cover
+                      thumb
+                      book={book}
+                      style={{ borderRadius: 3, padding: 2 }}
+                    />
+                  </button>
+                )}
             </div>
           );
         })}
-        {items && !items.length && <p className="py-6 text-center text-[13px] text-muted">Nothing new yet. Likes, replies and friends&apos; reading show up here.</p>}
-        {!items && <p className="py-6 text-center text-[13px] text-muted">Loading…</p>}
+        {items && !items.length && (
+          <p className="py-6 text-center text-[13px] text-muted">
+            Nothing new yet. Likes, replies and friends&apos; reading show up
+            here.
+          </p>
+        )}
+        {!items && (
+          <p className="py-6 text-center text-[13px] text-muted">Loading…</p>
+        )}
       </div>
     </>
   );

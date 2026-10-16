@@ -103,6 +103,8 @@ Screens use the extra room on tablets and computers (wider pages, more books per
 
 **Next up (Lois asked, not built yet):** look people up by their @handle (username) from search, to see their public page and add them as a friend.
 
+17. **Calendar, challenges and nudges** (done): the You > Goals calendar is a month of book covers (`reading-month.tsx`; each reading day shows the book read longest, tap for the day). Challenges are colour badges that fill as you read and suggest a book from your shelf that would count. **Reading nudges from Pagecove** (`app-nudges.sql`): pg_cron at 17:00 UTC picks one short note per person from their own reading (streak ends tonight, a friend's note just ahead (who and how far only), few pages left, month recap on the 1st, a year ago today, a friend started your Up next, ahead of goal, a book put down) at most once a day and 3 a week, never the same one twice in 30 days; shown in the bell with the Pagecove mark and pushed; off switch in Settings; Admin > Reading nudges > Send me one now.
+
 Everything stays on free tiers. Ask Lois before adding anything that costs money. Every new screen follows the look of `design/prototype.html`.
 
 ## Working style
