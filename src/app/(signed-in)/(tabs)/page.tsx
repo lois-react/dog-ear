@@ -61,7 +61,7 @@ export default function HomePage() {
         </div>
       ) : (
         <button type="button" className="block w-full" onClick={() => openSheet(<SearchSheet />)}>
-          <Empty>Pick a book to start.</Empty>
+          <Empty>Tap here to add a book you<Empty>Pick a book to start.</Empty>apos;re reading.</Empty>
         </button>
       )}
 

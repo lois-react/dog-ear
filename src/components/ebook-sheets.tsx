@@ -376,7 +376,9 @@ export function EbooksSheet() {
 export function ContinueReadingCard() {
   const { profile } = useProfile();
   const { shelf } = useShelf();
+  const { openSheet } = useUi();
   const [last, setLast] = useState<{ bookId: string; percent: number } | null>(null);
+  const [none, setNone] = useState(false);
 
   useEffect(() => {
     if (!profile || !shelf) return;
@@ -388,6 +390,7 @@ export function ContinueReadingCard() {
         ...here,
         ...(saved ?? []).filter((c) => !here.some((f) => f.bookId === c.book_id)).map((c) => ({ bookId: c.book_id, added: c.created_at })),
       ];
+      if (live) setNone(files.length === 0);
       const open = files.filter((f) => shelf.some((e) => e.book.id === f.bookId && e.status !== "read" && e.status !== "dnf"));
       const withPlace = await Promise.all(open.map(async (f) => ({ f, place: await getPlace(profile.id, f.bookId) })));
       withPlace.sort((a, b) => (b.place?.updated ?? b.f.added).localeCompare(a.place?.updated ?? a.f.added));
@@ -400,6 +403,26 @@ export function ContinueReadingCard() {
   }, [profile, shelf]);
 
   const entry = last && shelf?.find((e) => e.book.id === last.bookId);
+  // No ebooks yet: an easy way in.
+  if (none)
+    return (
+      <button
+        type="button"
+        onClick={() => openSheet(<UploadEbookSheet />)}
+        className="mt-4 flex w-full items-center gap-3.5 rounded-[22px] border border-hair bg-card p-3 pr-4 text-left shadow-card"
+      >
+        <span className="grid h-[62px] w-[46px] flex-none place-items-center rounded-[6px] bg-soft">
+          <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M5 14v5h14v-5" />
+          </svg>
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[15px] font-semibold">Read your own books here</span>
+          <span className="block text-[12.5px] leading-snug text-muted">Upload an EPUB or PDF and read it in {APP_NAME}, with highlights and notes.</span>
+        </span>
+        <span className="flex-none rounded-full bg-ink px-4 py-2 text-[13px] font-semibold text-inv">Upload</span>
+      </button>
+    );
   if (!last || !entry) return null;
   return (
     <Link

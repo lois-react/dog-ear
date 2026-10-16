@@ -101,6 +101,34 @@ export function SearchSheet() {
         />
       </div>
 
+      {query.length < 2 && (
+        <div className="mt-3 grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            onClick={() => openSheet(<UploadEbookSheet />)}
+            className="flex flex-col items-start gap-1.5 rounded-2xl border border-hair bg-card p-3.5 text-left shadow-card"
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M5 14v5h14v-5" />
+            </svg>
+            <b className="text-sm font-semibold">Upload an ebook</b>
+            <span className="text-[11.5px] leading-snug text-muted">EPUB or PDF, read it here</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => openSheet(<AddBookSheet title="" />)}
+            className="flex flex-col items-start gap-1.5 rounded-2xl border border-hair bg-card p-3.5 text-left shadow-card"
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M4 8h3l2-3h6l2 3h3v11H4z" />
+              <circle cx="12" cy="13" r="3.5" />
+            </svg>
+            <b className="text-sm font-semibold">Add by hand</b>
+            <span className="text-[11.5px] leading-snug text-muted">With a photo of the cover</span>
+          </button>
+        </div>
+      )}
+
       <div className="mt-3.5 flex flex-col gap-2">
         {query.length < 2 &&
           (shelf ?? []).slice(0, 8).map((e) => (
@@ -151,14 +179,18 @@ export function SearchSheet() {
           })}
       </div>
 
-      <button type="button" className="linkbtn" onClick={() => openSheet(<AddBookSheet title={query} />)}>
-        Can&apos;t find it? Add it yourself
-      </button>
-      <div>
-        <button type="button" className="linkbtn mt-1 text-muted" onClick={() => openSheet(<UploadEbookSheet />)}>
-          Have an ebook file? Read it in {APP_NAME}
-        </button>
-      </div>
+      {query.length >= 2 && (
+        <>
+          <button type="button" className="linkbtn" onClick={() => openSheet(<AddBookSheet title={query} />)}>
+            Can&apos;t find it? Add it yourself
+          </button>
+          <div>
+            <button type="button" className="linkbtn mt-1 text-muted" onClick={() => openSheet(<UploadEbookSheet />)}>
+              Have an ebook file? Read it in {APP_NAME}
+            </button>
+          </div>
+        </>
+      )}
     </>
   );
 }

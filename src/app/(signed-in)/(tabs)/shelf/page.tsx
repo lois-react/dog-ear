@@ -6,6 +6,7 @@ import { TopBar } from "@/components/top-bar";
 import { PageTitle } from "@/components/bits";
 import { Cover } from "@/components/cover";
 import { SearchSheet } from "@/components/book-sheets";
+import { UploadEbookSheet } from "@/components/ebook-sheets";
 import { PickSheet } from "@/components/pick-sheet";
 import { IconShuffle } from "@/components/icons";
 import { useShelf } from "@/components/shelf-provider";
@@ -85,9 +86,24 @@ export default function ShelfPage() {
           </span>
         </button>
 
-      <button type="button" className="btn mt-3.5" onClick={() => openSheet(<SearchSheet />)}>
-        Add a book
-      </button>
+      <div className="mt-3.5 grid grid-cols-2 gap-2.5">
+        <button type="button" className="btn flex items-center justify-center gap-2" onClick={() => openSheet(<SearchSheet />)}>
+          <svg aria-hidden="true" viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+          Add a book
+        </button>
+        <button
+          type="button"
+          className="flex items-center justify-center gap-2 rounded-[16px] border border-line bg-card py-[15px] text-[15px] font-semibold shadow-card"
+          onClick={() => openSheet(<UploadEbookSheet />)}
+        >
+          <svg aria-hidden="true" viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M5 14v5h14v-5" />
+          </svg>
+          Upload an ebook
+        </button>
+      </div>
     </>
   );
 }
