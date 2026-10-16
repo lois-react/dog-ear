@@ -476,7 +476,7 @@ export function ReaderView() {
             </EpubView>
           ) : (
             <div className="h-full pt-[max(env(safe-area-inset-top),12px)] pb-[max(env(safe-area-inset-bottom),12px)]">
-              <PdfView file={file.blob} startPage={place?.page} handlers={handlers} />
+              <PdfView file={file.blob} startPage={place?.page} handlers={handlers} marks={marks} />
             </div>
           )}
         </div>

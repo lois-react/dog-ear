@@ -512,3 +512,36 @@ g.pc-underline rect {
 [role="dialog"] > div:not(.sticky) > h3:first-child {
   padding-right: 2.75rem;
 }
+
+/* PDF pages: pdf.js's invisible text layer over the picture, so words can be selected. */
+.pdf-text {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  line-height: 1;
+  text-align: initial;
+  -webkit-text-size-adjust: none;
+  text-size-adjust: none;
+  forced-color-adjust: none;
+  transform-origin: 0 0;
+  caret-color: transparent;
+  z-index: 1;
+}
+.pdf-text :is(span, br) {
+  color: transparent;
+  position: absolute;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0% 0%;
+}
+.pdf-text span.markedContent {
+  top: 0;
+  height: 0;
+}
+.pdf-text ::selection {
+  background: rgba(0, 90, 200, 0.28);
+}
+.pdf-text [data-mark] {
+  border-radius: 2px;
+  cursor: pointer;
+}
