@@ -14,7 +14,23 @@ import { ago } from "@/lib/notes";
 type Item = {
   id: string;
   actor_id: string;
-  kind: "like" | "reply" | "friend_request" | "friend_accepted" | "invite" | "started" | "finished" | "buddy_invite" | "club_invite" | "checkpoint";
+  kind:
+    | "like"
+    | "reply"
+    | "friend_request"
+    | "friend_accepted"
+    | "invite"
+    | "started"
+    | "finished"
+    | "buddy_invite"
+    | "club_invite"
+    | "checkpoint"
+    | "club_like"
+    | "club_comment"
+    | "club_announcement"
+    | "buddy_message"
+    | "buddy_like"
+    | "buddy_comment";
   book_id: string | null;
   buddy_id?: string | null;
   club_id?: string | null;
@@ -55,6 +71,7 @@ export function ActivitySheet() {
   const [items, setItems] = useState<Item[] | null>(null);
   const [people, setPeople] = useState<Map<string, Person>>(new Map());
   const [books, setBooks] = useState<Map<string, Book>>(new Map());
+  const [clubs, setClubs] = useState<Map<string, string>>(new Map());
   const [done, setDone] = useState<Set<string>>(new Set());
 
   useEffect(() => {
@@ -64,10 +81,13 @@ export function ActivitySheet() {
       const list = (data as Item[]) ?? [];
       const actorIds = [...new Set(list.map((i) => i.actor_id))];
       const bookIds = [...new Set(list.map((i) => i.book_id).filter((b): b is string => !!b))];
-      const [{ data: ps }, { data: bs }] = await Promise.all([
+      const clubIds = [...new Set(list.map((i) => i.club_id).filter((c): c is string => !!c))];
+      const [{ data: ps }, { data: bs }, { data: cs }] = await Promise.all([
         actorIds.length ? supabase.from("profiles").select("id, name, username, avatar_url").in("id", actorIds) : Promise.resolve({ data: [] }),
         bookIds.length ? supabase.from("books").select(BOOK_COLUMNS).in("id", bookIds) : Promise.resolve({ data: [] }),
+        clubIds.length ? supabase.from("clubs").select("id, name").in("id", clubIds) : Promise.resolve({ data: [] }),
       ]);
+      setClubs(new Map(((cs as { id: string; name: string }[]) ?? []).map((c) => [c.id, c.name])));
       setPeople(new Map(((ps as Person[]) ?? []).map((p) => [p.id, p])));
       setBooks(new Map(((bs as Book[]) ?? []).map((b) => [b.id, b])));
       setItems(list);
@@ -94,6 +114,7 @@ export function ActivitySheet() {
           const who = people.get(i.actor_id);
           const book = i.book_id ? books.get(i.book_id) : undefined;
           const title = <b className="font-semibold">{book?.title ?? "a book"}</b>;
+          const club = <b className="font-semibold">{(i.club_id && clubs.get(i.club_id)) || "your book club"}</b>;
           const text = {
             like: <>liked your note on {title}</>,
             reply: <>replied to your note on {title}</>,
@@ -105,6 +126,12 @@ export function ActivitySheet() {
             buddy_invite: <>invited you to a buddy read of {title}</>,
             club_invite: <>invited you to the book club <b className="font-semibold">{i.detail}</b></>,
             checkpoint: <>Buddy read stop tomorrow: reach {i.detail} in {title}</>,
+            club_like: <>liked your post in {club}</>,
+            club_comment: <>commented on your post in {club}</>,
+            club_announcement: <>posted an announcement in {club}</>,
+            buddy_message: <>wrote in your buddy read of {title}</>,
+            buddy_like: <>liked your message in the buddy read of {title}</>,
+            buddy_comment: <>commented on your message in the buddy read of {title}</>,
           }[i.kind];
           return (
             <div key={i.id} className="flex items-center gap-3 border-b border-line py-3 last:border-0">

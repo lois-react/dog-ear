@@ -10,11 +10,11 @@ import { useProfile } from "@/components/profile-provider";
 import { useShelf } from "@/components/shelf-provider";
 import { useUi } from "@/components/ui";
 import { InviteMoreSheet } from "@/components/together-sheets";
-import { Conversation, type Said } from "@/components/conversation";
+import { Conversation, type Said, type Social } from "@/components/conversation";
 import { TogetherHeader, personOf } from "@/components/together-bits";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import type { Book } from "@/lib/books";
-import { checkpoints, currentWeek, day, memberWhere, share, shortDate, type BuddyRead, type Member } from "@/lib/together";
+import { checkpoints, currentWeek, day, memberWhere, share, shortDate, type BuddyRead, type Member, type PostComment } from "@/lib/together";
 
 /** A buddy read: the weekly stops, and where everyone is. */
 export function BuddyView() {
@@ -97,6 +97,37 @@ export function BuddyView() {
     return null;
   }
 
+  const social: Social = {
+    onLike: async (messageId, like) => {
+      const supabase = supabaseBrowser();
+      const { error } = like
+        ? await supabase.from("buddy_message_likes").insert({ message_id: messageId, user_id: profile!.id })
+        : await supabase.from("buddy_message_likes").delete().eq("message_id", messageId).eq("user_id", profile!.id);
+      if (error) toast("Couldn't do that. Try again.");
+    },
+    comments: async (messageId) => {
+      const { data, error } = await supabaseBrowser().rpc("buddy_message_comments", { p_message: messageId });
+      return error ? null : (data as PostComment[]);
+    },
+    onComment: async (messageId, text) => {
+      const { error } = await supabaseBrowser()
+        .from("buddy_message_replies")
+        .insert({ message_id: messageId, user_id: profile!.id, text: text.slice(0, 1000) });
+      if (error) return /relation|schema cache|does not exist/i.test(error.message) ? "The database needs the together-social step first." : "Couldn't post your comment. Try again.";
+      loadChat();
+      return null;
+    },
+    onDeleteComment: async (commentId) => {
+      const { error } = await supabaseBrowser().from("buddy_message_replies").delete().eq("id", commentId);
+      if (error) {
+        toast("Couldn't remove that. Try again.");
+        return "error";
+      }
+      loadChat();
+      return null;
+    },
+  };
+
   async function leave() {
     const supabase = supabaseBrowser();
     const mine = br!.created_by === profile?.id;
@@ -156,6 +187,7 @@ export function BuddyView() {
           onSend={send}
           onDelete={del}
           onRefresh={loadChat}
+          social={social}
           onEdit={async (messageId, text) => {
             const { error } = await supabaseBrowser().from("buddy_messages").update({ text: text.slice(0, 1000) }).eq("id", messageId);
             if (error) return "Couldn't save. Try again.";

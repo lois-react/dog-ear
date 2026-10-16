@@ -69,6 +69,12 @@ export function SystemCheck() {
           ? "Almost: run conversations.sql in Supabase."
           : "Clubs and buddy reads can be read as a chat or by chapter",
     });
+    const social = await col("buddy_message_likes", "message_id");
+    out.push({
+      label: "Database: likes, comments and alerts for reading together",
+      ok: !social,
+      detail: social ? "Not set up yet. Run together-social.sql in Supabase." : "Buddy reads have likes and comments; clubs and buddy reads ring the bell",
+    });
     const roles = await col("club_members", "role");
     out.push({
       label: "Database: club admins and announcements",
