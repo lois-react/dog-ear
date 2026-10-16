@@ -270,14 +270,6 @@ export function Conversation({
             </p>
           )}
         </form>
-        <p className="mt-2 flex items-center gap-1.5 px-2 text-[11px] text-muted">
-          <IconLock className="h-3 w-3 flex-none" />
-          Spoiler-safe: what you write is marked with your page and stays hidden
-          from anyone who hasn&apos;t got there.
-          {view === "chapter"
-            ? " Add a chapter number to file it under that chapter."
-            : ""}
-        </p>
       </div>
     </Actions>
   );
