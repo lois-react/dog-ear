@@ -175,24 +175,28 @@ export function Conversation({
         <div ref={end} />
 
         <form
-          className="mt-3 rounded-[26px] border border-hair bg-card p-2 shadow-card"
+          className="mt-3"
           onSubmit={(e) => {
             e.preventDefault();
             send();
           }}
         >
-          <div className="flex items-end gap-2">
+          {/* One rounded bar: chapter tag (by chapter), the text, a small send button. */}
+          <div className="flex items-end gap-1 rounded-[24px] border border-hair bg-card p-1.5 shadow-card">
             {view === "chapter" && (
-              <input
-                aria-label="Chapter (optional)"
-                className="h-11 w-[58px] flex-none rounded-full bg-soft px-2 text-center text-[15px] outline-none placeholder:text-muted"
-                inputMode="numeric"
-                placeholder="Ch."
-                value={chapter}
-                onChange={(e) =>
-                  setChapter(e.target.value.replace(/\D/g, "").slice(0, 4))
-                }
-              />
+              <label className="flex h-9 flex-none items-center gap-0.5 rounded-full bg-soft pl-3 pr-1 text-[13px] font-semibold text-muted">
+                Ch
+                <input
+                  aria-label="Chapter (optional)"
+                  className="w-8 bg-transparent text-center text-[14px] text-ink outline-none placeholder:text-muted/70"
+                  inputMode="numeric"
+                  placeholder="–"
+                  value={chapter}
+                  onChange={(e) =>
+                    setChapter(e.target.value.replace(/\D/g, "").slice(0, 4))
+                  }
+                />
+              </label>
             )}
             <textarea
               aria-label={view === "chat" ? "Message" : "Your thoughts"}
@@ -200,10 +204,10 @@ export function Conversation({
               maxLength={1000}
               placeholder={
                 announce
-                  ? "Write an announcement"
+                  ? "Announcement"
                   : view === "chat"
                     ? "Message"
-                    : "What did you make of it?"
+                    : "Your thoughts"
               }
               value={text}
               onChange={(e) => {
@@ -222,7 +226,7 @@ export function Conversation({
                   send();
                 }
               }}
-              className="min-h-11 flex-1 resize-none rounded-[22px] bg-soft px-4 py-[11px] text-[15px] leading-snug outline-none placeholder:text-muted"
+              className="h-9 min-w-0 flex-1 resize-none bg-transparent px-3 py-[7px] text-[15px] leading-[22px] outline-none placeholder:text-muted"
             />
             <button
               type="submit"
@@ -233,16 +237,16 @@ export function Conversation({
                     ? "Send"
                     : "Post"
               }
-              className="grid h-11 w-11 flex-none place-items-center rounded-full bg-ink text-inv transition-opacity disabled:opacity-35"
+              className="grid h-9 w-9 flex-none place-items-center rounded-full bg-ink text-inv transition-opacity disabled:opacity-30"
               disabled={busy || !text.trim()}
             >
               <svg
                 aria-hidden="true"
                 viewBox="0 0 24 24"
-                className="h-5 w-5"
+                className="h-[18px] w-[18px]"
                 fill="none"
                 stroke="currentColor"
-                strokeWidth="2.2"
+                strokeWidth="2.4"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               >
