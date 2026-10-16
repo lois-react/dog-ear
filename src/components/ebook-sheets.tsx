@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Cover } from "./cover";
 import { FormError } from "./form";
@@ -11,7 +11,14 @@ import { useUi } from "./ui";
 import type { Book } from "@/lib/books";
 import { shrinkCover } from "@/lib/image";
 import {
+  ACCOUNT_BOOKS,
+  ACCOUNT_MAX_MB,
   MAX_EBOOK_MB,
+  cloudList,
+  cloudMessage,
+  cloudRemove,
+  cloudSave,
+  getEbook,
   getPlace,
   kindOf,
   listEbooks,
@@ -19,10 +26,16 @@ import {
   readDetails,
   removeEbook,
   saveEbook,
-  type Ebook,
   type EbookKind,
 } from "@/lib/ebooks";
 import { APP_NAME } from "@/config/app";
+
+/** Save to your account after saving on the device; says how it went. */
+async function alsoToAccount(userId: string, bookId: string, f: File, kind: EbookKind) {
+  const r = await cloudSave(userId, bookId, f, kind, f.name);
+  const used = r === "saved" ? (await cloudList())?.length : undefined;
+  return cloudMessage(r, used);
+}
 
 const ACCEPT = ".epub,.pdf,application/epub+zip,application/pdf";
 
@@ -106,9 +119,10 @@ export function UploadEbookSheet() {
       setBusy(false);
       return setError(saveError(e));
     }
+    const where = await alsoToAccount(profile.id, id, file.f, file.kind);
     setBusy(false);
     closeSheet();
-    toast("Added. Happy reading.");
+    toast(`Added. ${where}`);
     router.push(`/read/${id}`);
   }
 
@@ -116,7 +130,8 @@ export function UploadEbookSheet() {
     <>
       <h3 className="text-xl">Read your own ebook</h3>
       <div className="text-[13px] text-muted">
-        EPUB or PDF, up to {MAX_EBOOK_MB} MB, without DRM. The file stays on this device; your page, quotes and notes sync as usual.
+        EPUB or PDF, up to {MAX_EBOOK_MB} MB, without DRM. Up to {ACCOUNT_BOOKS} books ({ACCOUNT_MAX_MB} MB each) are saved to your account
+        so they open on any device; others stay on this one. Your page, quotes and notes always sync.
       </div>
       <input
         ref={input}
@@ -173,8 +188,8 @@ export function ReadHereCard({ book }: { book: Book }) {
   useEffect(() => {
     if (!profile) return;
     (async () => {
-      const files = await listEbooks(profile.id);
-      if (!files.some((f) => f.bookId === book.id)) return setHas(null);
+      const [files, saved] = await Promise.all([listEbooks(profile.id), cloudList()]);
+      if (!files.some((f) => f.bookId === book.id) && !saved?.some((f) => f.book_id === book.id)) return setHas(null);
       const place = await getPlace(profile.id, book.id);
       setHas({ percent: place?.percent ?? 0 });
     })();
@@ -188,6 +203,7 @@ export function ReadHereCard({ book }: { book: Book }) {
     } catch (e) {
       return toast(saveError(e));
     }
+    toast(await alsoToAccount(profile!.id, book.id, f!, c.kind));
     router.push(`/read/${book.id}`);
   }
 
@@ -217,64 +233,135 @@ export function ReadHereCard({ book }: { book: Book }) {
   );
 }
 
-/** You tab: the ebook files kept on this phone. */
+/** You tab: your ebooks, saved to your account (up to 3) and/or kept on this device. */
 export function EbooksSheet() {
   const { profile } = useProfile();
   const { loadBook } = useShelf();
   const { closeSheet, openSheet, toast } = useUi();
   const router = useRouter();
-  const [files, setFiles] = useState<(Omit<Ebook, "blob"> & { title: string })[] | null>(null);
+  type Row = { bookId: string; title: string; kind: EbookKind; size: number; added: string; here: boolean; saved: boolean };
+  const [rows, setRows] = useState<Row[] | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [accountOn, setAccountOn] = useState(true);
 
-  useEffect(() => {
+  const load = useCallback(async () => {
     if (!profile) return;
-    (async () => {
-      const list = await listEbooks(profile.id);
-      const withTitles = await Promise.all(list.map(async (f) => ({ ...f, title: (await loadBook(f.bookId))?.title ?? f.name })));
-      setFiles(withTitles.sort((a, b) => b.added.localeCompare(a.added)));
-    })();
+    const [local, saved] = await Promise.all([listEbooks(profile.id), cloudList()]);
+    setAccountOn(saved !== null);
+    const ids = new Set([...local.map((f) => f.bookId), ...(saved ?? []).map((f) => f.book_id)]);
+    const list = await Promise.all(
+      [...ids].map(async (bookId) => {
+        const l = local.find((f) => f.bookId === bookId);
+        const c = saved?.find((f) => f.book_id === bookId);
+        return {
+          bookId,
+          title: (await loadBook(bookId))?.title ?? l?.name ?? c?.name ?? "Book",
+          kind: (l?.kind ?? c?.kind)!,
+          size: l?.size ?? c?.size ?? 0,
+          added: l?.added ?? c?.created_at ?? "",
+          here: !!l,
+          saved: !!c,
+        };
+      }),
+    );
+    setRows(list.sort((a, b) => b.added.localeCompare(a.added)));
   }, [profile, loadBook]);
 
-  async function remove(bookId: string) {
-    await removeEbook(profile!.id, bookId);
-    setFiles((f) => f?.filter((x) => x.bookId !== bookId) ?? f);
-    toast("Removed from this phone. The book stays on your shelf.");
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loading from the device and the server
+    load();
+  }, [load]);
+
+  const savedCount = (rows ?? []).filter((r) => r.saved).length;
+
+  async function saveToAccount(r: Row) {
+    setBusy(r.bookId);
+    const file = await getEbook(profile!.id, r.bookId);
+    if (file) {
+      const msg = await alsoToAccount(profile!.id, r.bookId, new File([file.blob], file.name, { type: file.blob.type }), file.kind);
+      toast(msg);
+    }
+    setBusy(null);
+    load();
   }
 
-  const total = (files ?? []).reduce((n, f) => n + f.size, 0);
+  async function removeFromAccount(r: Row) {
+    setBusy(r.bookId);
+    const err = await cloudRemove(r.bookId);
+    setBusy(null);
+    if (err) return toast(err);
+    toast(r.here ? "Removed from your account. It's still on this device." : "Removed from your account.");
+    load();
+  }
+
+  async function removeFromDevice(r: Row) {
+    await removeEbook(profile!.id, r.bookId);
+    toast(r.saved ? "Removed from this device. It's still in your account." : "Removed from this device. The book stays on your shelf.");
+    load();
+  }
+
   return (
     <>
-      <h3 className="text-xl">Ebooks on this device</h3>
+      <h3 className="text-xl">Your ebooks</h3>
       <div className="text-[13px] text-muted">
-        {files?.length ? `${files.length} ${files.length === 1 ? "book" : "books"}, ${mb(total)}. ` : ""}
-        Files stay on this device only. Removing one keeps the book, your place and your notes.
+        {accountOn
+          ? `${savedCount} of ${ACCOUNT_BOOKS} saved to your account (they open on any device). Removing a file keeps the book, your place and your notes.`
+          : "Files stay on this device. Removing one keeps the book, your place and your notes."}
       </div>
+      {accountOn && (
+        <div className="mt-3 flex gap-1.5" aria-hidden="true">
+          {Array.from({ length: ACCOUNT_BOOKS }, (_, i) => (
+            <span key={i} className={`h-1.5 flex-1 rounded-full ${i < savedCount ? "bg-ink" : "bg-soft"}`} />
+          ))}
+        </div>
+      )}
       <div className="mt-4 flex flex-col gap-2">
-        {files?.map((f) => (
-          <div key={f.key} className="flex items-center gap-3 rounded-2xl border border-hair bg-card px-3.5 py-2.5">
+        {rows?.map((r) => (
+          <div key={r.bookId} className="rounded-2xl border border-hair bg-card px-3.5 py-3">
             <button
               type="button"
-              className="min-w-0 flex-1 text-left"
+              className="block w-full min-w-0 text-left"
               onClick={() => {
                 closeSheet();
-                router.push(`/read/${f.bookId}`);
+                router.push(`/read/${r.bookId}`);
               }}
             >
-              <b className="block truncate text-sm font-semibold">{f.title}</b>
+              <b className="block truncate text-sm font-semibold">{r.title}</b>
               <span className="text-xs text-muted">
-                {f.kind.toUpperCase()} · {mb(f.size)}
+                {r.kind.toUpperCase()} · {mb(r.size)} · {r.saved && r.here ? "In your account and on this device" : r.saved ? "In your account" : "On this device only"}
               </span>
             </button>
-            <button type="button" className="pill" onClick={() => remove(f.bookId)}>
-              Remove
-            </button>
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              {accountOn && !r.saved && r.here && (
+                <button
+                  type="button"
+                  className="rounded-full bg-ink px-3 py-1.5 text-[12.5px] font-semibold text-inv disabled:opacity-50"
+                  disabled={busy !== null || savedCount >= ACCOUNT_BOOKS || r.size > ACCOUNT_MAX_MB * 1024 * 1024}
+                  onClick={() => saveToAccount(r)}
+                >
+                  {r.size > ACCOUNT_MAX_MB * 1024 * 1024 ? `Over ${ACCOUNT_MAX_MB} MB` : savedCount >= ACCOUNT_BOOKS ? "Account full" : "Save to account"}
+                </button>
+              )}
+              {r.saved && (
+                <button type="button" className="rounded-full border border-line px-3 py-1.5 text-[12.5px] font-semibold disabled:opacity-50" disabled={busy !== null} onClick={() => removeFromAccount(r)}>
+                  Remove from account
+                </button>
+              )}
+              {r.here && (
+                <button type="button" className="rounded-full border border-line px-3 py-1.5 text-[12.5px] font-semibold disabled:opacity-50" disabled={busy !== null} onClick={() => removeFromDevice(r)}>
+                  Remove from device
+                </button>
+              )}
+            </div>
           </div>
         ))}
-        {files && !files.length && (
+        {rows && !rows.length && (
           <p className="text-[13px] text-muted">
-            No ebooks on this device yet.{" "}
-            {inHomeScreenApp()
-              ? "Files added in Safari don't show up in the home screen app (and the other way round), so add them here."
-              : "Files added in the home screen app don't show up in Safari (and the other way round), so add them where you read."}
+            No ebooks yet.{" "}
+            {!accountOn &&
+              (inHomeScreenApp()
+                ? "Files added in Safari don't show up in the home screen app (and the other way round), so add them here."
+                : "Files added in the home screen app don't show up in Safari (and the other way round), so add them where you read.")}
           </p>
         )}
       </div>
@@ -295,7 +382,12 @@ export function ContinueReadingCard() {
     if (!profile || !shelf) return;
     let live = true;
     (async () => {
-      const files = await listEbooks(profile.id);
+      const [here, saved] = await Promise.all([listEbooks(profile.id), cloudList()]);
+      // Books in your account count too: they open here and download on the way.
+      const files = [
+        ...here,
+        ...(saved ?? []).filter((c) => !here.some((f) => f.bookId === c.book_id)).map((c) => ({ bookId: c.book_id, added: c.created_at })),
+      ];
       const open = files.filter((f) => shelf.some((e) => e.book.id === f.bookId && e.status !== "read" && e.status !== "dnf"));
       const withPlace = await Promise.all(open.map(async (f) => ({ f, place: await getPlace(profile.id, f.bookId) })));
       withPlace.sort((a, b) => (b.place?.updated ?? b.f.added).localeCompare(a.place?.updated ?? a.f.added));

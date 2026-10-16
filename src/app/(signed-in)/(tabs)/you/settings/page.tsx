@@ -75,8 +75,8 @@ export default function SettingsPage() {
           onClick={() => openSheet(<HandwritingSheet />)}
         />
         <SheetRow
-          title="Ebooks on this device"
-          sub={`Read your own EPUB and PDF files right in ${APP_NAME}`}
+          title="Your ebooks"
+          sub={`Read your own EPUB and PDF files in ${APP_NAME}; up to 3 saved to your account`}
           onClick={() => openSheet(<EbooksSheet />)}
         />
         <SheetRow

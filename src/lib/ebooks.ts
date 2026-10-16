@@ -1,7 +1,9 @@
 /*
- * Ebook files live only on this device (IndexedDB), never on the server.
- * Your place, quotes and notes still sync through the database as usual.
- * Everything is keyed by account, so two people sharing a phone stay apart.
+ * Ebook files are kept on this device (IndexedDB), and up to 3 per person are
+ * also saved privately to your account (Supabase storage, see
+ * *_ebook_files.sql), so they follow you to a new phone. Your place, quotes
+ * and notes sync through the database as usual. Everything on the device is
+ * keyed by account, so two people sharing a phone stay apart.
  */
 
 import { supabaseBrowser } from "./supabase/client";
@@ -205,4 +207,84 @@ export async function saveServerPlace(userId: string, bookId: string, cfi: strin
   await supabaseBrowser()
     .from("reading_places")
     .upsert({ user_id: userId, book_id: bookId, cfi, percent: percent === null ? null : Math.round(percent * 100) / 100, updated_at: new Date().toISOString() });
+}
+
+/* ---------- Saved to your account ---------- */
+
+export const ACCOUNT_BOOKS = 3;
+export const ACCOUNT_MAX_MB = 25;
+const BUCKET = "ebooks";
+
+export type CloudEbook = { book_id: string; kind: EbookKind; name: string; size: number; path: string; created_at: string };
+
+/** Why a book stayed on this device only (or "saved"). */
+export type CloudResult = "saved" | "limit" | "full" | "too_big" | "unavailable" | "error";
+
+export async function cloudList(): Promise<CloudEbook[] | null> {
+  const { data, error } = await supabaseBrowser().from("ebook_files").select("book_id, kind, name, size, path, created_at").order("created_at");
+  return error ? null : (data as CloudEbook[]);
+}
+
+/** Saves a copy of the file to your account, if there's room. Never throws. */
+export async function cloudSave(userId: string, bookId: string, blob: Blob, kind: EbookKind, name: string): Promise<CloudResult> {
+  if (blob.size > ACCOUNT_MAX_MB * 1024 * 1024) return "too_big";
+  const supabase = supabaseBrowser();
+  const path = `${userId}/${bookId}.${kind}`;
+  // Reserve the slot first (the database checks the limits), then upload.
+  const { error } = await supabase.from("ebook_files").insert({ book_id: bookId, kind, name: name.slice(0, 300) || "book", size: blob.size, path });
+  if (error) {
+    if (error.code === "23505") return "saved"; // already in your account
+    if (/ebook_limit/.test(error.message)) return "limit";
+    if (/ebook_storage_full/.test(error.message)) return "full";
+    if (/relation|schema cache|does not exist/i.test(error.message)) return "unavailable";
+    return "error";
+  }
+  const up = await supabase.storage
+    .from(BUCKET)
+    .upload(path, blob, { upsert: true, contentType: kind === "pdf" ? "application/pdf" : "application/epub+zip" });
+  if (up.error) {
+    await supabase.from("ebook_files").delete().eq("book_id", bookId);
+    return "error";
+  }
+  return "saved";
+}
+
+/** Fetches a book saved to your account and keeps it on this device too. */
+export async function cloudFetch(userId: string, bookId: string): Promise<Ebook | undefined> {
+  const supabase = supabaseBrowser();
+  const { data: row } = await supabase.from("ebook_files").select("kind, name, size, path").eq("book_id", bookId).maybeSingle();
+  if (!row) return undefined;
+  const { data: blob, error } = await supabase.storage.from(BUCKET).download(row.path);
+  if (error || !blob) return undefined;
+  const file = new File([blob], row.name, { type: row.kind === "pdf" ? "application/pdf" : "application/epub+zip" });
+  try {
+    await saveEbook(userId, bookId, file, row.kind as EbookKind);
+  } catch {} // reading still works this time even if the device is out of space
+  return { key: ebookKey(userId, bookId), userId, bookId, kind: row.kind as EbookKind, name: row.name, size: row.size, added: new Date().toISOString(), blob: file };
+}
+
+/** Removes a book's file from your account (frees a slot). The book, your place and notes stay. */
+export async function cloudRemove(bookId: string) {
+  const supabase = supabaseBrowser();
+  const { data: row } = await supabase.from("ebook_files").select("path").eq("book_id", bookId).maybeSingle();
+  if (!row) return null;
+  await supabase.storage.from(BUCKET).remove([row.path]);
+  const { error } = await supabase.from("ebook_files").delete().eq("book_id", bookId);
+  return error ? "Couldn't remove it from your account. Try again." : null;
+}
+
+/** A short, friendly line about where the book was saved. */
+export function cloudMessage(r: CloudResult, used?: number) {
+  switch (r) {
+    case "saved":
+      return used ? `Saved to your account (${used} of ${ACCOUNT_BOOKS}).` : "Saved to your account.";
+    case "limit":
+      return `Kept on this device. Your account holds ${ACCOUNT_BOOKS} books: remove one in Settings > Your ebooks to save this one too.`;
+    case "too_big":
+      return `Kept on this device (books over ${ACCOUNT_MAX_MB} MB stay on the device).`;
+    case "full":
+      return "Kept on this device (account storage is full for now).";
+    default:
+      return "Kept on this device.";
+  }
 }

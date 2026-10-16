@@ -69,6 +69,12 @@ export function SystemCheck() {
           ? "Almost: run conversations.sql in Supabase."
           : "Clubs and buddy reads can be read as a chat or by chapter",
     });
+    const saved = await col("ebook_files", "book_id");
+    out.push({
+      label: "Database: ebooks saved to accounts",
+      ok: !saved,
+      detail: saved ? "Not set up yet. Run ebook-files.sql in Supabase." : "Up to 3 ebooks per person follow them to any device",
+    });
     const social = await col("buddy_message_likes", "message_id");
     out.push({
       label: "Database: likes, comments and alerts for reading together",

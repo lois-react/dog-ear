@@ -10,6 +10,7 @@ import { ago } from "@/lib/notes";
 import { APP_NAME } from "@/config/app";
 import { SystemCheck } from "@/components/system-check";
 import { DemoCard } from "@/components/demo-card";
+import { StorageMeter } from "@/components/storage-meter";
 
 type Overview = {
   people: number;
@@ -172,6 +173,8 @@ export default function AdminPage() {
           </div>
         ))}
       </div>
+
+      <StorageMeter />
 
       <DemoCard />
 

@@ -41,7 +41,7 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { position, type Book } from "@/lib/books";
 import { bookNotes } from "@/lib/notes";
 import { THEMES, useReaderPrefs } from "@/lib/reader-prefs";
-import { getEbook, getPlace, getServerPlace, savePlace, saveServerPlace, type Ebook, type Place } from "@/lib/ebooks";
+import { cloudFetch, getEbook, getPlace, getServerPlace, savePlace, saveServerPlace, type Ebook, type Place } from "@/lib/ebooks";
 
 /** Read an ebook stored on this device. Your place syncs as you go. */
 export function ReaderView() {
@@ -165,7 +165,8 @@ export function ReaderView() {
       if (server && (!local?.cfi || server.updated > local.updated)) {
         setPlace({ key: local?.key ?? "", ...local, cfi: server.cfi, percent: server.percent ?? local?.percent ?? 0, updated: server.updated });
       } else setPlace(local);
-      setFile(f ?? null);
+      // Not on this device: fetch it from your account if it's saved there.
+      setFile(f ?? (await cloudFetch(userId, id).catch(() => undefined)) ?? null);
     })();
   }, [id, userId, loadBook]);
 
@@ -414,8 +415,8 @@ export function ReaderView() {
       <main className="mx-auto max-w-[460px] px-5 pt-16 text-center">
         <h1 className="text-xl">This book isn&apos;t on this device</h1>
         <p className="mt-2 text-sm text-muted">
-          Ebook files stay on the device you added them on. On iPhone and iPad, Safari and the home screen app also keep separate files. Add the
-          file again from the book&apos;s page to read it here.
+          Up to 3 books are saved to your account and open on any device; this one was kept on the device you added it on. Add the file again
+          from the book&apos;s page to read it here (and to save it to your account if you have room).
         </p>
         <Link href={`/book/${id}`} className="btn mt-6 block">
           Back to the book
