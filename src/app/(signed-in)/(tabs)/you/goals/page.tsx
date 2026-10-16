@@ -3,6 +3,7 @@
 import { GoalRing } from "@/components/goal-ring";
 import { ReadingStats, RecapButton } from "@/components/reading-stats";
 import { ChallengesCard } from "@/components/challenges-card";
+import { WrappedCard } from "@/components/wrapped-entry";
 import { GoalSheet } from "@/components/profile-sheets";
 import { TogetherHeader } from "@/components/together-bits";
 import { useProfile } from "@/components/profile-provider";
@@ -51,6 +52,7 @@ export default function GoalsPage() {
         </div>
       </div>
 
+      <WrappedCard />
       <RecapButton />
       <ReadingStats />
       <ChallengesCard />

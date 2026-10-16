@@ -545,3 +545,22 @@ g.pc-underline rect {
   border-radius: 2px;
   cursor: pointer;
 }
+
+/* Wrapped: things rise, pop and grow into place as each slide opens. */
+@keyframes wr-up {
+  from {
+    opacity: 0;
+    transform: translateY(26px);
+  }
+}
+@keyframes wr-pop {
+  from {
+    opacity: 0;
+    scale: 0.7;
+  }
+}
+@keyframes wr-grow {
+  from {
+    transform: scaleX(0);
+  }
+}

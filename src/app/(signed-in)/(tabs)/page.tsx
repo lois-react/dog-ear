@@ -1,5 +1,6 @@
 "use client";
 
+import { WrappedBanner } from "@/components/wrapped-entry";
 import Link from "next/link";
 import { useEffect } from "react";
 import { warmDiscover } from "@/lib/discover-data";
@@ -48,6 +49,7 @@ export default function HomePage() {
         <Stat icon={<IconClock />} label="This week" value={sessions ? last7(sessions).minutes : 0} unit=" min" />
       </div>
 
+      <WrappedBanner />
       <ContinueReadingCard />
 
       <Section title="Currently reading" note={`${reading.length} ${reading.length === 1 ? "book" : "books"}`} />
@@ -61,7 +63,7 @@ export default function HomePage() {
         </div>
       ) : (
         <button type="button" className="block w-full" onClick={() => openSheet(<SearchSheet />)}>
-          <Empty>Tap here to add a book you<Empty>Pick a book to start.</Empty>apos;re reading.</Empty>
+          <Empty>Tap here to add a book you&apos;re reading.</Empty>
         </button>
       )}
 

@@ -180,6 +180,93 @@ export async function recapCard(r: {
   return c;
 }
 
+/** Wrapped: a year or a quarter of reading, for stories. */
+export async function wrappedCard(r: {
+  name: string;
+  label: string;
+  books: number;
+  hours: number;
+  pages: number;
+  streak: number;
+  personality: string;
+  favourite: string | null;
+  covers: { title: string; cover: string | null }[];
+}) {
+  const { c, x } = canvas();
+  await fonts();
+  const shown = r.covers.slice(0, 6);
+  const imgs = await Promise.all(shown.map((b) => loadImg(coverSrc(b.cover))));
+
+  // Ink background with a warm glow, like the Wrapped screens.
+  x.fillStyle = "#141311";
+  x.fillRect(0, 0, W, H);
+  const glow = x.createRadialGradient(W / 2, 520, 40, W / 2, 520, 900);
+  glow.addColorStop(0, "rgba(228,215,190,.22)");
+  glow.addColorStop(1, "rgba(228,215,190,0)");
+  x.fillStyle = glow;
+  x.fillRect(0, 0, W, H);
+
+  x.textAlign = "left";
+  x.fillStyle = "#E4D7BE";
+  x.font = "600 34px Poppins, sans-serif";
+  x.fillText("WRAPPED", 90, 190);
+  x.fillStyle = "#FFFDF9";
+  x.font = "700 92px Poppins, sans-serif";
+  x.fillText(`${r.name}'s ${r.label}`, 90, 300, W - 180);
+
+  // A fan of covers.
+  const cw = 250;
+  const ch = 375;
+  const mid = (shown.length - 1) / 2;
+  shown.forEach((b, i) => {
+    x.save();
+    x.translate(W / 2 + (i - mid) * 135, 790 + Math.abs(i - mid) * 18);
+    x.rotate(((i - mid) * 7 * Math.PI) / 180);
+    drawCover(x, imgs[i], -cw / 2, -ch / 2, cw, ch, b.title);
+    x.restore();
+  });
+
+  // Four numbers.
+  const tiles: [string, string][] = [
+    [String(r.books), r.books === 1 ? "book" : "books"],
+    [r.hours.toLocaleString(), r.hours === 1 ? "hour" : "hours"],
+    [r.pages.toLocaleString(), "pages"],
+    [String(r.streak), "day streak"],
+  ];
+  tiles.forEach(([v, l], i) => {
+    const sx = 90 + (i % 2) * 460;
+    const sy = 1110 + Math.floor(i / 2) * 210;
+    x.fillStyle = "rgba(255,253,249,.08)";
+    x.beginPath();
+    x.roundRect(sx, sy, 440, 190, 32);
+    x.fill();
+    x.fillStyle = "#FFFDF9";
+    x.font = "700 72px Poppins, sans-serif";
+    x.fillText(v, sx + 36, sy + 102);
+    x.fillStyle = "rgba(255,253,249,.65)";
+    x.font = "400 32px Poppins, sans-serif";
+    x.fillText(l, sx + 36, sy + 152);
+  });
+
+  x.fillStyle = "rgba(255,253,249,.65)";
+  x.font = "400 32px Poppins, sans-serif";
+  x.fillText("Reading personality", 90, 1590);
+  x.fillStyle = "#E4D7BE";
+  x.font = "700 58px Poppins, sans-serif";
+  x.fillText(r.personality, 90, 1660, W - 180);
+  if (r.favourite) {
+    x.fillStyle = "rgba(255,253,249,.65)";
+    x.font = "400 32px Poppins, sans-serif";
+    x.fillText(`Favourite: ${wrap(x, r.favourite, 760)[0]}`, 90, 1730);
+  }
+
+  x.fillStyle = "#FFFDF9";
+  x.font = "600 30px Poppins, sans-serif";
+  x.textAlign = "right";
+  x.fillText(APP_WORDMARK, W - 90, 1840);
+  return c;
+}
+
 /** A finished monthly challenge, as a badge for stories. */
 export async function badgeCard(b: { name: string; title: string; month: string; year: number; covers: { title: string; cover: string | null }[] }) {
   const { c, x } = canvas();
