@@ -109,6 +109,20 @@ export const fold = (s: string | null | undefined) =>
     .replace(/[^a-z0-9 ]/g, "");
 const key = (b: { title: string; author: string }) => `${fold(b.title).replace(/ /g, "")}|${fold(b.author).split(" ").pop() ?? ""}`;
 
+/** Is this the same book (ignoring subtitles, accents and punctuation)? Used so an uploaded ebook joins your copy. */
+export function sameBook(a: { title: string; author: string | null }, b: { title: string; author: string | null }) {
+  const main = (t: string) => fold(t.split(/[:(]/)[0]).replace(/^(the|a|an) /, "").replace(/ /g, "");
+  const ta = main(a.title);
+  const tb = main(b.title);
+  if (!ta || !tb) return false;
+  const titles = ta === tb || (Math.min(ta.length, tb.length) >= 6 && (ta.startsWith(tb) || tb.startsWith(ta)));
+  if (!titles) return false;
+  const surname = (x: string | null) => fold(x).split(" ").filter(Boolean).pop() ?? "";
+  const sa = surname(a.author);
+  const sb = surname(b.author);
+  return !sa || !sb || fold(b.author).includes(sa) || fold(a.author).includes(sb);
+}
+
 /** Does this result really match what was typed? Every word appears in its title or author. */
 export function matchesQuery(b: { title: string; author: string | null }, q: string) {
   const hay = fold(`${b.title} ${b.author ?? ""}`);

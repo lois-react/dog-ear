@@ -8,7 +8,7 @@ import { FormError } from "./form";
 import { useProfile } from "./profile-provider";
 import { useShelf } from "./shelf-provider";
 import { useUi } from "./ui";
-import type { Book } from "@/lib/books";
+import { sameBook, type Book } from "@/lib/books";
 import { shrinkCover } from "@/lib/image";
 import {
   ACCOUNT_BOOKS,
@@ -66,7 +66,8 @@ function inHomeScreenApp() {
 /** Add a brand new book from an EPUB or PDF file, then open it. */
 export function UploadEbookSheet() {
   const { profile } = useProfile();
-  const { addManual } = useShelf();
+  const { addManual, shelf } = useShelf();
+  const [separate, setSeparate] = useState(false);
   const { closeSheet, toast } = useUi();
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
@@ -104,11 +105,15 @@ export function UploadEbookSheet() {
     }
   }
 
+  // Already on your shelf? Then the file joins that book, so your progress and notes carry on.
+  const match = file && title.trim() ? shelf?.find((e) => sameBook(e.book, { title, author })) : undefined;
+  const joining = !!match && !separate;
+
   async function add() {
     if (!file || !profile) return;
     if (!title.trim()) return setError("Add the book's title.");
     setBusy(true);
-    const id = await addManual({ title: title.trim(), author: author.trim(), pages, genre: null, cover, status: "reading" });
+    const id = joining ? match!.book.id : await addManual({ title: title.trim(), author: author.trim(), pages, genre: null, cover, status: "reading" });
     if (!id) {
       setBusy(false);
       return setError("Couldn't add the book. Try again.");
@@ -166,9 +171,34 @@ export function UploadEbookSheet() {
             Author
           </label>
           <input id="ea" className="field" value={author} maxLength={200} onChange={(e) => setAuthor(e.target.value)} />
+          {match && (
+            <div className="mt-4 flex items-center gap-3 rounded-2xl bg-soft p-3">
+              <span className="w-[40px] flex-none">
+                <Cover thumb book={match.book} />
+              </span>
+              <span className="min-w-0 flex-1 text-[13px] leading-snug">
+                {joining ? (
+                  <>
+                    <b className="font-semibold">{match.book.title}</b> is already on your shelf. The file will be added to it, so your page,
+                    progress and notes carry on.{" "}
+                    <button type="button" className="linkbtn text-[13px] text-muted" onClick={() => setSeparate(true)}>
+                      It&apos;s a different book
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    This will be added as a separate book.{" "}
+                    <button type="button" className="linkbtn text-[13px]" onClick={() => setSeparate(false)}>
+                      Add it to {match.book.title} instead
+                    </button>
+                  </>
+                )}
+              </span>
+            </div>
+          )}
           <FormError message={error} />
           <button type="button" className="btn mt-5" disabled={busy} onClick={add}>
-            {busy ? "Adding…" : "Add and start reading"}
+            {busy ? "Adding…" : joining ? "Add to my copy and read" : "Add and start reading"}
           </button>
         </>
       )}
