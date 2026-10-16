@@ -3,7 +3,7 @@
 import { Suspense, createContext, use, useCallback, useEffect, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/client";
-import { LEGACY_DEFAULTS, LEGACY_PROFILE_COLUMNS, PROFILE_COLUMNS, type Profile } from "@/lib/profile";
+import { LEGACY_DEFAULTS, LEGACY_PROFILE_COLUMNS, PROFILE_COLUMNS, TOUR_KEY, type Profile } from "@/lib/profile";
 import { applyTheme, storedTheme } from "@/lib/theme";
 import { clearCache, readCache, writeCache } from "@/lib/cache";
 
@@ -123,6 +123,15 @@ function WelcomeGate({ profile }: { profile: Profile | null }) {
     }
     if (!profile.onboarded) {
       if (pathname !== "/setup" && !pathname.startsWith("/invite/")) router.replace("/setup");
+      return;
+    }
+    // Fresh from setup: the welcome tour first.
+    let touring = false;
+    try {
+      touring = localStorage.getItem(TOUR_KEY) === "1";
+    } catch {}
+    if (touring) {
+      if (pathname !== "/tour") router.replace("/tour");
       return;
     }
     let next: string | null = null;

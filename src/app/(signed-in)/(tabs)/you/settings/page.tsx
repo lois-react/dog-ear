@@ -87,6 +87,7 @@ export default function SettingsPage() {
       </div>
 
       <div className="mt-3 overflow-hidden rounded-[22px] border border-hair bg-card shadow-card">
+        <LinkRow href="/tour" title="Take the welcome tour" />
         <LinkRow href="/terms" title="Terms of Service" />
         <LinkRow href="/privacy" title="Privacy Policy" />
       </div>

@@ -21,6 +21,9 @@ export const PROFILE_COLUMNS = `${BASE_COLUMNS}, favourite_books, fav_tropes, fa
 export const LEGACY_PROFILE_COLUMNS = BASE_COLUMNS;
 export const LEGACY_DEFAULTS = { favourite_books: [], fav_tropes: [], fav_genres: [], spotlights: [], onboarded: true };
 
+/** Set when first-run setup finishes, so the welcome tour shows once; cleared when it ends. */
+export const TOUR_KEY = "dogear-tour";
+
 /** Lowercase letters, numbers and underscores, 3 to 20 characters. */
 export const USERNAME_RE = /^[a-z0-9_]{3,20}$/;
 

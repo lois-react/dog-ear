@@ -105,6 +105,9 @@ Looking people up by their @handle works (Lois checked). **Sending ebook files t
 
 17. **Calendar, challenges and nudges** (done): the You > Goals calendar is a month of book covers (`reading-month.tsx`; each reading day shows the book read longest, tap for the day). Challenges are colour badges that fill as you read and suggest a book from your shelf that would count. **Reading nudges from Pagecove** (`app-nudges.sql`): pg_cron at 17:00 UTC picks one short note per person from their own reading (streak ends tonight, a friend's note just ahead (who and how far only), few pages left, month recap on the 1st, a year ago today, a friend started your Up next, ahead of goal, a book put down) at most once a day and 3 a week, never the same one twice in 30 days; shown in the bell with the Pagecove mark and pushed; off switch in Settings; Admin > Reading nudges > Send me one now.
 
+18. **Wrapped** (done): `/wrapped/2026` (year) or `/wrapped/2026-q3` (quarter), full-screen story slides worked out on the phone (`lib/wrapped.ts`): books, hours and best streak, biggest month, reading personality (time of day + top genre), vibes and tropes, favourite, records, most loved line (`saved_lines`), reading twin (friend with most of the same books finished), summary with a 9:16 share image (`wrappedCard`). Opened from You > Goals (year so far plus a chip per quarter); Home shows it in December and January and for two weeks after each quarter. Nudge when one is ready: `wrapped-nudge.sql`.
+19. **Welcome tour** (done): `/tour`, shown once after first-run setup (localStorage `dogear-tour`, set by setup, cleared at the end), seven short steps with a real spoiler lock to unlock by sliding the page; ends with Add a book / Add friends. Settings > Take the welcome tour replays it.
+
 Everything stays on free tiers. Ask Lois before adding anything that costs money. Every new screen follows the look of `design/prototype.html`.
 
 ## Working style

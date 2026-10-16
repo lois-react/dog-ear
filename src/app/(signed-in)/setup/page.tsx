@@ -1,5 +1,6 @@
 "use client";
 
+import { TOUR_KEY } from "@/lib/profile";
 import { useState } from "react";
 import { FormError } from "@/components/form";
 import { PageTitle } from "@/components/bits";
@@ -35,6 +36,10 @@ export default function SetupPage() {
   async function finish(p: Prefs) {
     setBusy(true);
     setError(null);
+    // The welcome tour comes next (WelcomeGate opens it).
+    try {
+      localStorage.setItem(TOUR_KEY, "1");
+    } catch {}
     const e = await save(p);
     setBusy(false);
     if (e) setError(e);
