@@ -25,13 +25,51 @@ function FriendPicker({
   skip?: Set<string>;
   max: number;
 }) {
-  const { friends } = useFriends();
+  const { friends, incoming, outgoing, accept } = useFriends();
   const list = (friends ?? []).filter((f) => !skip?.has(f.id));
+  // Only friends who've accepted can be invited; say plainly who's still waiting.
+  const waiting = (
+    <>
+      {!!incoming?.length && (
+        <div className="mt-3 flex flex-col gap-2">
+          <div className="text-xs font-semibold text-muted">Wants to be your friend</div>
+          {incoming.map((f) => (
+            <div key={f.id} className="flex items-center gap-3 rounded-2xl border border-hair bg-card px-3 py-2.5">
+              <Avatar person={f} />
+              <span className="flex-1 text-sm font-semibold">{f.name || f.username}</span>
+              <button type="button" className="rounded-full bg-ink px-3.5 py-[7px] text-[13px] font-semibold text-inv" onClick={() => accept(f.id)}>
+                Accept
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+      {!!outgoing?.length && (
+        <div className="mt-3 flex flex-col gap-2">
+          <div className="text-xs font-semibold text-muted">Waiting for them to accept your friend request</div>
+          {outgoing.map((f) => (
+            <div key={f.id} className="flex items-center gap-3 rounded-2xl border border-hair bg-card px-3 py-2.5 opacity-70">
+              <Avatar person={f} />
+              <span className="flex-1 text-sm font-semibold">{f.name || f.username}</span>
+              <span className="text-xs text-muted">Pending</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </>
+  );
   if (friends && !list.length)
     return (
-      <p className="text-[13px] text-muted">
-        {friends.length ? "All your friends are already in." : "Add friends from the You tab first, then invite them here."}
-      </p>
+      <>
+        <p className="text-[13px] text-muted">
+          {friends.length
+            ? "All your friends are already in."
+            : outgoing?.length
+              ? "Once a friend accepts your request, they'll appear here to invite. Or use Share link to invite anyone."
+              : "Add friends from the You tab first, or use Share link to invite anyone."}
+        </p>
+        {waiting}
+      </>
     );
   return (
     <div className="flex flex-col gap-2">
