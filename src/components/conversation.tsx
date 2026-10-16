@@ -147,7 +147,7 @@ export function Conversation({
 
       {items && <Pinned items={items} name={name} />}
 
-      {/* The message box stays in reach while you scroll the conversation, and stops at its end. */}
+      {/* The conversation, then the message box at its end. */}
       <div>
         {!items ? (
           <div
@@ -175,7 +175,7 @@ export function Conversation({
         <div ref={end} />
 
         <form
-          className="sticky bottom-[calc(84px+env(safe-area-inset-bottom,0px))] z-[5] mt-3 rounded-[26px] border border-hair bg-card/95 p-2 shadow-pop backdrop-blur-md"
+          className="mt-3 rounded-[26px] border border-hair bg-card p-2 shadow-card"
           onSubmit={(e) => {
             e.preventDefault();
             send();
