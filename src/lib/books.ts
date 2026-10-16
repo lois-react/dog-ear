@@ -3,6 +3,8 @@
  * and small helpers shared by the shelf, search and book screens.
  */
 
+import type { SupabaseClient } from "@supabase/supabase-js";
+
 export type Status = "reading" | "want" | "read" | "dnf";
 export type Source = "openlibrary" | "google" | "manual";
 
@@ -98,8 +100,21 @@ const olCover = (d: OlDoc) => {
 const OL_FIELDS = "editions,editions.cover_i,editions.language";
 
 const clean = (s: string | undefined | null, max: number) => (s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
-const key = (b: { title: string; author: string }) =>
-  `${b.title.toLowerCase().replace(/[^a-z0-9]/g, "")}|${b.author.toLowerCase().split(" ").pop() ?? ""}`;
+/** Lowercase letters and digits only, accents removed (so "Adébáyọ̀" matches "Adebayo"). */
+export const fold = (s: string | null | undefined) =>
+  (s ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9 ]/g, "");
+const key = (b: { title: string; author: string }) => `${fold(b.title).replace(/ /g, "")}|${fold(b.author).split(" ").pop() ?? ""}`;
+
+/** Does this result really match what was typed? Every word appears in its title or author. */
+export function matchesQuery(b: { title: string; author: string | null }, q: string) {
+  const hay = fold(`${b.title} ${b.author ?? ""}`);
+  const words = fold(q).split(" ").filter((w) => w.length >= 2);
+  return words.length > 0 && words.every((w) => hay.includes(w));
+}
 
 type OlDoc = {
   key: string;
@@ -246,7 +261,10 @@ export async function searchBooks(q: string, signal: AbortSignal): Promise<Found
   }
 
   const coverless = ol.filter((b) => !b.cover_url).length;
-  const needGoogle = olFailed || ol.length < 5 || coverless > ol.length / 3;
+  // Open Library misses many Nigerian and African titles and returns lookalikes
+  // instead, so ask Google too whenever few results really match.
+  const close = ol.filter((b) => matchesQuery(b, q)).length;
+  const needGoogle = olFailed || ol.length < 5 || coverless > ol.length / 3 || close < 3;
   let gb: Found[] = [];
   if (needGoogle) {
     try {
@@ -272,8 +290,29 @@ export async function searchBooks(q: string, signal: AbortSignal): Promise<Found
     merged.push(g);
   }
 
-  // Books with covers first, keeping each catalogue's own ranking otherwise.
-  return merged.map((b, i) => ({ b, i })).sort((x, y) => Number(!x.b.cover_url) - Number(!y.b.cover_url) || x.i - y.i).map((x) => x.b).slice(0, 20);
+  // Real matches first, then books with covers, keeping each catalogue's own ranking otherwise.
+  return merged
+    .map((b, i) => ({ b, i, m: matchesQuery(b, q) }))
+    .sort((x, y) => Number(y.m) - Number(x.m) || Number(!x.b.cover_url) - Number(!y.b.cover_url) || x.i - y.i)
+    .map((x) => x.b)
+    .slice(0, 20);
+}
+
+/**
+ * Books people have already added to Pagecove that match (including ones added
+ * by hand with a cover photo, which the catalogues often miss). Shown first.
+ */
+export async function searchPagecove(supabase: SupabaseClient, q: string): Promise<Book[]> {
+  const safe = q.replace(/[,()*%\\]/g, " ").trim();
+  if (safe.length < 2) return [];
+  const { data } = await supabase
+    .from("books")
+    .select(BOOK_COLUMNS)
+    .or(`title.ilike.%${safe}%,author.ilike.%${safe}%`)
+    .limit(12);
+  const found = ((data as Book[] | null) ?? []).filter((b) => matchesQuery(b, q));
+  // Catalogue books will show up from the search anyway; ours that they miss matter most.
+  return found.sort((a, b) => Number(b.source === "manual") - Number(a.source === "manual") || Number(!a.cover_url) - Number(!b.cover_url)).slice(0, 6);
 }
 
 export const pct = (page: number, pages: number | null) => (pages ? Math.min(100, Math.round((page / pages) * 100)) : 0);

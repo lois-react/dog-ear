@@ -103,7 +103,12 @@ export function BuddyView() {
       const { error } = like
         ? await supabase.from("buddy_message_likes").insert({ message_id: messageId, user_id: profile!.id })
         : await supabase.from("buddy_message_likes").delete().eq("message_id", messageId).eq("user_id", profile!.id);
-      if (error) toast("Couldn't do that. Try again.");
+      if (error)
+        toast(
+          /relation|schema cache|does not exist|permission/i.test(error.message)
+            ? "This needs a database update first. Ask the admin to run the latest step."
+            : "Couldn't do that. Try again.",
+        );
     },
     comments: async (messageId) => {
       const { data, error } = await supabaseBrowser().rpc("buddy_message_comments", { p_message: messageId });

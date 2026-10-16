@@ -137,7 +137,12 @@ export function ClubView() {
       const { error } = like
         ? await supabase.from("club_post_likes").insert({ post_id: postId, user_id: profile!.id })
         : await supabase.from("club_post_likes").delete().eq("post_id", postId).eq("user_id", profile!.id);
-      if (error) toast("Couldn't do that. Try again.");
+      if (error)
+        toast(
+          /relation|schema cache|does not exist|permission/i.test(error.message)
+            ? "This needs a database update first. Ask the admin to run the latest step."
+            : "Couldn't do that. Try again.",
+        );
     },
     comments: async (postId) => {
       const { data, error } = await supabaseBrowser().rpc("club_post_comments", { p_post: postId });

@@ -246,6 +246,9 @@ function BookChooser({ onPick, busy }: { onPick: (b: Book | Found) => void; busy
         {state.kind === "loading" && query.length >= 2 && <p className="py-2 text-[13px] text-muted">Searching…</p>}
         {state.kind === "done" &&
           query.length >= 2 &&
+          state.ours.map((b) => <ResultRow key={b.id} book={b} pill={busy ? "…" : "Pick"} onClick={() => onPick(b)} />)}
+        {state.kind === "done" &&
+          query.length >= 2 &&
           state.results
             .slice(0, 8)
             .map((f) => <ResultRow key={`${f.source}:${f.source_id}`} book={f} pill="Pick" onClick={() => onPick(f)} />)}

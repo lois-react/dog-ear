@@ -7,7 +7,8 @@ import { FormError } from "./form";
 import { IconSearch } from "./icons";
 import { useShelf } from "./shelf-provider";
 import { useUi } from "./ui";
-import { GENRES, STATUS_LABEL, searchBooks, type Book, type Found, type ShelfEntry } from "@/lib/books";
+import { GENRES, STATUS_LABEL, matchesQuery, searchBooks, searchPagecove, type Book, type Found, type ShelfEntry } from "@/lib/books";
+import { supabaseBrowser } from "@/lib/supabase/client";
 import { shrinkCover } from "@/lib/image";
 import { useFinishSheet } from "./taste-sheets";
 import { UploadEbookSheet } from "./ebook-sheets";
@@ -15,7 +16,8 @@ import { APP_NAME } from "@/config/app";
 
 /* ---------- Find a book (prototype searchSheet) ---------- */
 
-type SearchState = { kind: "idle" } | { kind: "loading" } | { kind: "error" } | { kind: "done"; results: Found[] };
+/** `ours`: books already in Pagecove that match (often ones the catalogues miss). */
+type SearchState = { kind: "idle" } | { kind: "loading" } | { kind: "error" } | { kind: "done"; results: Found[]; ours: Book[] };
 
 /** Searches the catalogues a moment after typing stops; a newer search cancels the older one. */
 export function useBookSearch(q: string) {
@@ -26,10 +28,17 @@ export function useBookSearch(q: string) {
     const t = setTimeout(async () => {
       if (query.length < 2) return setState({ kind: "idle" });
       setState({ kind: "loading" });
+      const ours = searchPagecove(supabaseBrowser(), query).catch(() => [] as Book[]);
       try {
-        setState({ kind: "done", results: await searchBooks(query, ctrl.signal) });
+        const [results, mine] = await Promise.all([searchBooks(query, ctrl.signal), ours]);
+        if (ctrl.signal.aborted) return;
+        // Don't list a book twice when it's both ours and in a catalogue.
+        const ids = new Set(mine.map((b) => `${b.source}:${b.source_id}`));
+        setState({ kind: "done", results: results.filter((f) => !ids.has(`${f.source}:${f.source_id}`)), ours: mine });
       } catch {
-        if (!ctrl.signal.aborted) setState({ kind: "error" });
+        if (ctrl.signal.aborted) return;
+        const mine = await ours;
+        setState(mine.length ? { kind: "done", results: [], ours: mine } : { kind: "error" });
       }
     }, 350);
     return () => {
@@ -101,9 +110,30 @@ export function SearchSheet() {
         {state.kind === "error" && query.length >= 2 && (
           <p className="py-2 text-[13px] text-muted">Search isn&apos;t responding right now. Try again, or add the book yourself.</p>
         )}
-        {state.kind === "done" && query.length >= 2 && state.results.length === 0 && (
-          <p className="py-2 text-[13px] text-muted">No matches. Try the author&apos;s name, or add it yourself.</p>
+        {state.kind === "done" && query.length >= 2 && !state.ours.some((b) => matchesQuery(b, query)) && !state.results.some((f) => matchesQuery(f, query)) && (
+          <button
+            type="button"
+            onClick={() => openSheet(<AddBookSheet title={query} />)}
+            className="flex w-full items-center gap-3 rounded-2xl border border-dashed border-line bg-card p-3 text-left"
+          >
+            <span className="grid h-[58px] w-[42px] flex-none place-items-center rounded-[4px] bg-soft text-muted">
+              <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M4 8h3l2-3h6l2 3h3v11H4z" />
+                <circle cx="12" cy="13" r="3.5" />
+              </svg>
+            </span>
+            <span className="min-w-0 flex-1">
+              <b className="block text-sm font-semibold">Not seeing it? Add it with a cover photo</b>
+              <span className="block text-xs text-muted">Many Nigerian and African books aren&apos;t in the catalogues yet. Once you add one, everyone on {APP_NAME} can find it.</span>
+            </span>
+          </button>
         )}
+        {state.kind === "done" &&
+          query.length >= 2 &&
+          state.ours.map((b) => {
+            const mine = shelf?.find((e) => e.book.id === b.id);
+            return <ResultRow key={b.id} book={b} pill={mine ? STATUS_LABEL[mine.status] : "Open"} onClick={() => go(b.id)} disabled={opening !== null} />;
+          })}
         {state.kind === "done" &&
           query.length >= 2 &&
           state.results.map((f) => {

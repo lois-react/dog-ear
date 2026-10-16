@@ -170,9 +170,21 @@ export function FavBooksPicker({ picks, onChange }: { picks: FavPick[]; onChange
             )}
             {state.kind === "done" &&
               query.length >= 2 &&
-              state.results.slice(0, 8).map((f) => (
-                <ResultRow key={`${f.source}:${f.source_id}`} book={f} pill="Pick" onClick={() => add(f)} />
-              ))}
+              [
+                ...state.ours.filter((b) => !picks.some((p) => p.id === b.id)).map((b) => (
+                  <ResultRow
+                    key={b.id}
+                    book={b}
+                    pill="Pick"
+                    onClick={() => {
+                      if (full) return;
+                      onChange([...picks, { key: b.id, id: b.id, title: b.title, author: b.author ?? "", cover_url: b.cover_url }]);
+                      setQ("");
+                    }}
+                  />
+                )),
+                ...state.results.slice(0, 8).map((f) => <ResultRow key={`${f.source}:${f.source_id}`} book={f} pill="Pick" onClick={() => add(f)} />),
+              ]}
           </div>
         </>
       )}

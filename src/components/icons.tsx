@@ -71,7 +71,7 @@ export function IconHeart(props: P) {
 
 export function IconReply(props: P) {
   return (
-    <svg aria-hidden="true" {...props} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><path d="M4 5h16v11H9l-5 4z" /></svg>
+    <svg aria-hidden="true" {...props} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><path d="M20 5H4v11h11l5 4z" /></svg>
   );
 }
 

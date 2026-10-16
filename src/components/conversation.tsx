@@ -415,7 +415,7 @@ function SocialBar({ said, small = false }: { said: Said; small?: boolean }) {
         onClick={() => openSheet(<CommentsSheet said={said} a={a} />)}
       >
         <svg aria-hidden="true" viewBox="0 0 24 24" className={size} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
-          <path d="M4 5h16v11H9l-5 4z" />
+          <path d="M20 5H4v11h11l5 4z" />
         </svg>
         {(said.replies ?? 0) > 0 && <span>{said.replies}</span>}
       </button>
