@@ -90,6 +90,13 @@ function subjectsFrom(list: string[] | undefined) {
   return Array.from(new Set((list ?? []).map((x) => x.trim().slice(0, 80)).filter(Boolean))).slice(0, 30);
 }
 
+/** The English edition's cover when there is one, otherwise the work's own. */
+const olCover = (d: OlDoc) => {
+  const en = d.editions?.docs?.find((e) => e.cover_i && (!e.language || e.language.includes("eng")));
+  return en?.cover_i ?? d.cover_i;
+};
+const OL_FIELDS = "editions,editions.cover_i,editions.language";
+
 const clean = (s: string | undefined | null, max: number) => (s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 const key = (b: { title: string; author: string }) =>
   `${b.title.toLowerCase().replace(/[^a-z0-9]/g, "")}|${b.author.toLowerCase().split(" ").pop() ?? ""}`;
@@ -99,6 +106,8 @@ type OlDoc = {
   title?: string;
   author_name?: string[];
   cover_i?: number;
+  /** With lang=en, the best English edition (its cover beats a translation's). */
+  editions?: { docs?: { cover_i?: number; language?: string[] }[] };
   number_of_pages_median?: number;
   subject?: string[];
 };
@@ -119,7 +128,8 @@ async function searchOpenLibrary(q: string, signal: AbortSignal): Promise<Found[
   const url = new URL("https://openlibrary.org/search.json");
   url.searchParams.set("q", q);
   url.searchParams.set("limit", "15");
-  url.searchParams.set("fields", "key,title,author_name,cover_i,number_of_pages_median,subject");
+  url.searchParams.set("lang", "en");
+  url.searchParams.set("fields", `key,title,author_name,cover_i,number_of_pages_median,subject,${OL_FIELDS}`);
   const res = await fetch(url, { signal });
   if (!res.ok) throw new Error(`Open Library ${res.status}`);
   const data: { docs?: OlDoc[] } = await res.json();
@@ -131,7 +141,7 @@ async function searchOpenLibrary(q: string, signal: AbortSignal): Promise<Found[
       title: clean(d.title, 300),
       author: clean(d.author_name?.slice(0, 2).join(", "), 200),
       pages: d.number_of_pages_median && d.number_of_pages_median < 20000 ? d.number_of_pages_median : null,
-      cover_url: d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-L.jpg` : null,
+      cover_url: olCover(d) ? `https://covers.openlibrary.org/b/id/${olCover(d)}-L.jpg` : null,
       genre: genreFrom(d.subject),
       subjects: subjectsFrom(d.subject),
     }));
@@ -149,7 +159,8 @@ export async function discoverBooks(q: string, signal: AbortSignal): Promise<Fou
     url.searchParams.set("q", `${q} language:eng${since ? ` first_publish_year:[${since} TO *]` : ""}`);
     url.searchParams.set("sort", "readinglog");
     url.searchParams.set("limit", "40");
-    url.searchParams.set("fields", "key,title,author_name,cover_i,number_of_pages_median,subject,first_publish_year");
+    url.searchParams.set("lang", "en");
+    url.searchParams.set("fields", `key,title,author_name,cover_i,number_of_pages_median,subject,first_publish_year,${OL_FIELDS}`);
     const res = await fetch(url, { signal });
     if (!res.ok) throw new Error(`Open Library ${res.status}`);
     const data: { docs?: (OlDoc & { first_publish_year?: number })[] } = await res.json();
@@ -171,7 +182,7 @@ export async function discoverBooks(q: string, signal: AbortSignal): Promise<Fou
         title: clean(d.title, 300),
         author: clean(d.author_name?.slice(0, 2).join(", "), 200),
         pages: d.number_of_pages_median && d.number_of_pages_median < 20000 ? d.number_of_pages_median : null,
-        cover_url: `https://covers.openlibrary.org/b/id/${d.cover_i}-L.jpg`,
+        cover_url: `https://covers.openlibrary.org/b/id/${olCover(d)}-L.jpg`,
         genre: genreFrom(d.subject),
         subjects: subjectsFrom(d.subject),
       });

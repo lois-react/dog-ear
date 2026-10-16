@@ -15,7 +15,7 @@ export type Tile = TastedBook | (Found & { id?: undefined });
 export type Ctx = { userId: string; favIds: string[]; shelf: ShelfEntry[] | null };
 
 // Remembered rows on the phone. Bumped when the rows change, so older picks don't show.
-const ROWS = "discover-v2";
+const ROWS = "discover-v3";
 
 // Requests under way, shared by Home's warm-up and the Discover page.
 const inFlight = new Map<string, Promise<unknown>>();
@@ -132,11 +132,11 @@ const bookKey = (b: { source: string; source_id: string | null }) => `${b.source
  * `onEarly` gets Pagecove's own matches as soon as they arrive.
  */
 export async function buildTopped(spec: ToppedSpec, ctx: Ctx, onEarly?: (own: Tile[]) => void): Promise<Tile[]> {
-  const catKey = `catalogue-v2:${spec.query}`;
+  const catKey = `catalogue-v3:${spec.query}`;
   const saved = spec.query ? readFresh<Found[]>(catKey, ctx.userId, 24 * 3600e3) : null;
   const search =
     spec.query && !saved
-      ? fetch(`/api/catalogue?v=2&q=${encodeURIComponent(spec.query)}`)
+      ? fetch(`/api/catalogue?v=3&q=${encodeURIComponent(spec.query)}`)
           .then((r) => (r.ok ? (r.json() as Promise<Found[]>) : []))
           .then((found) => {
             if (found.length) writeFresh(catKey, ctx.userId, found);
