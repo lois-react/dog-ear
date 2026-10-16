@@ -10,6 +10,7 @@ import { FormError, PASSWORD_MIN, PasswordField, passwordOk } from "@/components
 import { IconLock } from "@/components/icons";
 import { Logo } from "@/components/logo";
 import { useUi } from "@/components/ui";
+import { safeNext } from "@/lib/profile";
 import { APP_NAME } from "@/config/app";
 
 type Purpose = "signin" | "confirm" | "reset";
@@ -352,9 +353,9 @@ export default function SignInPage() {
 
 /** Keeps ?next= (e.g. a friend's invite link) so we can go there after signing in. */
 function RememberNext() {
-  const next = useSearchParams().get("next");
+  const next = safeNext(useSearchParams().get("next"));
   useEffect(() => {
-    if (next && next.startsWith("/") && !next.startsWith("//")) {
+    if (next) {
       try {
         localStorage.setItem("dogear-next", next);
       } catch {}

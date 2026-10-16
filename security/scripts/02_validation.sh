@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+source ./env.sh; source ./req.sh; BIG=$(python3 -c 'print("x"*100000)')
+echo "# notes"; req POST /rest/v1/notes "{\"book_id\":\"$BOOK\",\"page\":-5,\"kind\":\"thought\",\"text\":\"h\"}" "$ATOK"
+req POST /rest/v1/notes "{\"book_id\":\"$BOOK\",\"page\":99999,\"kind\":\"thought\",\"text\":\"h\"}" "$ATOK"
+req POST /rest/v1/notes "{\"book_id\":\"$BOOK\",\"page\":5,\"percent\":150,\"kind\":\"thought\",\"text\":\"h\"}" "$ATOK"
+req POST /rest/v1/notes "{\"book_id\":\"$BOOK\",\"page\":5,\"kind\":\"quote\",\"quote\":\"$BIG\"}" "$ATOK"
+echo "# user_books"; req POST "/rest/v1/user_books?on_conflict=user_id,book_id" "{\"book_id\":\"$BOOK\",\"status\":\"reading\",\"current_page\":-3}" "$ATOK"
+req POST "/rest/v1/user_books?on_conflict=user_id,book_id" "{\"book_id\":\"$BOOK\",\"status\":\"reading\",\"current_percent\":200}" "$ATOK"
+req POST "/rest/v1/user_books?on_conflict=user_id,book_id" "{\"book_id\":\"$BOOK\",\"status\":\"read\",\"rating\":7}" "$ATOK"
+req POST "/rest/v1/user_books?on_conflict=user_id,book_id" "{\"book_id\":\"$BOOK\",\"status\":\"pwned\"}" "$ATOK"
+echo "# vibes"; req POST /rest/v1/vibes "{\"book_id\":\"$BOOK\",\"swoon\":9}" "$ATOK"
+echo "# profile (return=minimal)"; curl -s -o /tmp/b -w "%{http_code}" -X PATCH "$U/rest/v1/profiles?id=eq.$AID" -H "apikey: $ANON" -H "Authorization: Bearer $ATOK" -H 'Content-Type: application/json' -H 'Prefer: return=minimal' -d "{\"yearly_goal\":-5}"; echo "|$(cat /tmp/b)"
+curl -s -o /tmp/b -w "%{http_code}" -X PATCH "$U/rest/v1/profiles?id=eq.$AID" -H "apikey: $ANON" -H "Authorization: Bearer $ATOK" -H 'Content-Type: application/json' -H 'Prefer: return=minimal' -d "{\"username\":\"Bad Name!!\"}"; echo "|$(cat /tmp/b)"
+echo "# sessions"; req POST /rest/v1/sessions "{\"book_id\":\"$BOOK\",\"minutes\":-10,\"pages\":5}" "$ATOK"
+req POST /rest/v1/sessions "{\"book_id\":\"$BOOK\",\"minutes\":10,\"pages\":999999}" "$ATOK"
+echo "# tropes"; req POST /rest/v1/book_tropes "{\"book_id\":\"$BOOK\",\"trope\":\"$BIG\"}" "$ATOK"
